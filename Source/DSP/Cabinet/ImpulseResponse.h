@@ -1,0 +1,109 @@
+#pragma once
+#include "../Common/Filters.h"
+#include <string>
+
+namespace sidb
+{
+struct ImpulseResponse
+{
+    std::vector<float> left, right;   // right may be empty (mono IR)
+    double sampleRate = 48000;
+};
+
+inline constexpr int kNumFactoryIrs = 6;
+inline constexpr double kMaxIrSeconds = 0.5;
+
+inline const char* factoryIrName (int i)
+{
+    static const char* names[kNumFactoryIrs] = { "Foundry 4x10", "Anvil 8x10", "Deep Well 1x15", "Razor 2x10", "Bunker 6x10", "Studio Direct" };
+    return names[std::clamp (i, 0, kNumFactoryIrs - 1)];
+}
+
+/** Scales an IR so that its average magnitude response between 80 Hz and 1 kHz is unity. */
+inline void normaliseIr (ImpulseResponse& ir)
+{
+    double sum = 0; int count = 0;
+    for (double f = 80.0; f <= 1000.0; f *= 1.2, ++count)
+    {
+        double re = 0, im = 0;
+        for (size_t n = 0; n < ir.left.size(); ++n)
+        {
+            const double w = 2.0 * kPi * f * (double) n / ir.sampleRate;
+            re += ir.left[n] * std::cos (w); im -= ir.left[n] * std::sin (w);
+        }
+        sum += re * re + im * im;
+    }
+    if (count == 0 || sum <= 1.0e-12) return;
+    const float g = (float) (1.0 / std::sqrt (sum / count));
+    for (auto& v : ir.left)  v *= g;
+    for (auto& v : ir.right) v *= g;
+}
+
+/** Original synthetic cabinet responses: a designed filter chain (box tuning, cone modes,
+    roll-off) plus a few short internal reflections. Not measurements of any real product. */
+inline ImpulseResponse makeFactoryIr (int index, double fs)
+{
+    struct Spec { double hp, hpQ, bump, bumpDb, scoop, scoopDb, cone1, cone1Db, cone2, cone2Db, lp, reflMs, reflGain; };
+    static constexpr Spec specs[kNumFactoryIrs] = {
+        { 48, 1.0, 100, 3.5, 420, -4.0, 1600, 3.0, 3200, 4.0, 5200, 0.71, 0.18 },   // 4x10
+        { 52, 1.2,  90, 4.5, 500, -2.5, 1100, 3.0, 2400, 3.0, 4200, 1.13, 0.22 },   // 8x10
+        { 34, 1.1,  65, 4.0, 350, -3.0,  900, 2.0, 1900, 1.5, 3200, 1.37, 0.20 },   // 1x15
+        { 65, 0.9, 130, 3.0, 400, -5.0, 2200, 4.0, 4200, 4.5, 6500, 0.47, 0.15 },   // 2x10
+        { 45, 1.1,  80, 4.0, 620, -4.5, 1400, 4.0, 2800, 3.5, 4800, 0.89, 0.20 },   // 6x10
+        { 28, 0.7,  80, 0.8, 380, -1.0, 2000, 1.0, 5000, 1.0, 12000, 0.0, 0.0 },    // DI
+    };
+    const Spec& s = specs[std::clamp (index, 0, kNumFactoryIrs - 1)];
+
+    ImpulseResponse ir;
+    ir.sampleRate = fs;
+    const int len = (int) (0.085 * fs);
+    ir.left.assign ((size_t) len, 0.0f);
+    ir.left[0] = 1.0f;
+    if (s.reflGain > 0)
+        for (int r = 1; r <= 4; ++r)
+        {
+            const int at = (int) (s.reflMs * r * r * 0.6 * 0.001 * fs) + r;
+            if (at < len) ir.left[(size_t) at] += (float) (s.reflGain * std::pow (-0.7, r - 1));
+        }
+
+    std::array<Biquad, 7> f;
+    f[0].set (FilterType::HighPass, s.hp, s.hpQ, 0, fs);
+    f[1].set (FilterType::Bell, s.bump, 1.1, s.bumpDb, fs);
+    f[2].set (FilterType::Bell, s.scoop, 0.9, s.scoopDb, fs);
+    f[3].set (FilterType::Bell, s.cone1, 2.2, s.cone1Db, fs);
+    f[4].set (FilterType::Bell, s.cone2, 2.8, s.cone2Db, fs);
+    f[5].set (FilterType::LowPass, s.lp, 0.8, 0, fs);
+    f[6].set (FilterType::LowPass, s.lp * 1.25, 0.6, 0, fs);
+    for (auto& v : ir.left)
+        for (auto& b : f) v = b.process (v);
+    const int fade = len / 4;
+    for (int i = 0; i < fade; ++i) ir.left[(size_t) (len - fade + i)] *= (float) (0.5 + 0.5 * std::cos (kPi * i / fade));
+    normaliseIr (ir);
+    return ir;
+}
+
+/** Windowed-sinc resampling for user IRs (off the audio thread). Level preserving as a filter. */
+inline std::vector<float> resampleIr (const std::vector<float>& in, double from, double to)
+{
+    if (in.empty() || std::abs (from - to) < 0.5) return in;
+    const double ratio = from / to, cutoff = std::min (1.0, to / from) * 0.97;
+    const int half = (int) std::ceil (32 / cutoff);
+    std::vector<float> out ((size_t) std::ceil ((double) in.size() / ratio));
+    for (size_t n = 0; n < out.size(); ++n)
+    {
+        const double t = (double) n * ratio;
+        const int c = (int) std::floor (t);
+        double acc = 0;
+        for (int i = c - half + 1; i <= c + half; ++i)
+        {
+            if (i < 0 || i >= (int) in.size()) continue;
+            const double d = t - i, x = kPi * cutoff * d;
+            const double sinc = std::abs (x) < 1.0e-9 ? 1.0 : std::sin (x) / x;
+            const double w = 0.42 + 0.5 * std::cos (kPi * d / half) + 0.08 * std::cos (2 * kPi * d / half);
+            acc += in[(size_t) i] * cutoff * sinc * w;
+        }
+        out[n] = (float) (acc * ratio);
+    }
+    return out;
+}
+} // namespace sidb
