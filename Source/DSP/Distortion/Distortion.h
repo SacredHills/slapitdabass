@@ -23,7 +23,8 @@ public:
     void prepare (double sampleRate) noexcept
     {
         fs = sampleRate;
-        t1.prepare (fs); t2.prepare (fs);
+        t1.prepare (fs); t2.prepare (fs); t3.prepare (fs);
+        tubeHp1.set (120.0, fs); tubeHp2.set (180.0, fs); tubeLp.set (6500.0, fs);
         clipNode.prepare (10.0e-9, fs);
         odNode.prepare (100.0e-12, fs);
         env.set (2.0f, 60.0f, fs);
@@ -39,7 +40,7 @@ public:
 
     void reset() noexcept
     {
-        t1.reset(); t2.reset(); clipNode.reset(); odNode.reset(); env.reset(); gateEnv.reset();
+        t1.reset(); t2.reset(); t3.reset(); tubeHp1.reset(); tubeHp2.reset(); tubeLp.reset(); clipNode.reset(); odNode.reset(); env.reset(); gateEnv.reset();
         dc.reset(); toneLp.reset(); odHp.reset(); interHp1.reset(); interHp2.reset(); interLp1.reset(); interLp2.reset();
         preEmph.reset(); postEmph.reset(); tight.reset();
         a1.reset(); a2.reset(); h1.reset(); c1.reset();
@@ -52,7 +53,8 @@ public:
         st = s;
         model = (DistModel) std::clamp (s.model, 0, kNumDistModels - 1);
         const float d = std::clamp (s.drive, 0.0f, 1.0f);
-        preGain = dbToGain (d * 42.0f);
+        // each band only gets part of the bass signal (often around -30 dBFS), so the stages need real gain
+        preGain = dbToGain (12.0f + d * 40.0f);
         toneLp.set (900.0 * std::pow (18.0, (double) s.tone), fs);
         // speaker-like second-order roll-off after clipping keeps the fizz down
         postLp.set (FilterType::LowPass, 1900.0 * std::pow (4.0, (double) s.tone), 0.707, 0, fs);
@@ -81,16 +83,22 @@ private:
         {
             case DistModel::Tube:
             {
-                float y = t1.process (x, 0.8f + g * 0.25f, bias * 1.2f);
-                const float second = t2.process (-y, 1.0f + 5.0f * ch, bias * 0.6f);
-                return (y * (1.0f - ch) + second * ch) * 0.9f;
+                // Three cascaded triode stages with coupling filters between them, as in a high-gain
+                // preamp: each clips a little, instead of one stage clipping hard.
+                float y = t1.process (x, preGain * 2.0f, bias * 1.2f);
+                y = tubeHp1.hp (y);
+                const float second = t2.process (-y, 2.0f + 5.0f * ch, bias * 0.6f - 0.2f);
+                const float third = t3.process (-tubeLp.lp (tubeHp2.hp (second)), 1.5f + 4.0f * st.drive * (0.5f + ch), -0.3f);
+                // a quieter drive keeps more of the first stage, so low settings stay open
+                const float open = 0.5f * (1.0f - st.drive);
+                return (third * (1.0f - open) + y * open) * 0.9f;
             }
             case DistModel::SolidState:
             {
                 // Op-amp stage: finite slew rate, then near-hard rails.
                 const float target = std::clamp (x * g * 1.5f + bias * 0.4f, -1.6f, 1.6f);
                 slewState += std::clamp (target - slewState, -slewStep, slewStep);
-                return h1.process (slewState * 1.15) * 0.8f;
+                return h1.process (slewState * 1.15 + 0.18) * 0.8f;    // the two rails are not quite equal
             }
             case DistModel::Asymmetric:
             {
@@ -160,12 +168,12 @@ private:
     DistModel model = DistModel::Tube;
     double fs = 192000.0, clipR = 2200.0;
     float preGain = 1.0f, slewState = 0, slewStep = 1.0f;
-    TriodeStage t1, t2;
+    TriodeStage t1, t2, t3;
     DiodeNode clipNode, odNode;
     Envelope env, gateEnv;
     Envelope feel;
     Biquad postLp;
-    OnePole preLp, dc, toneLp, odHp, interHp1, interHp2, interLp1, interLp2, tight;
+    OnePole tubeHp1, tubeHp2, tubeLp, preLp, dc, toneLp, odHp, interHp1, interHp2, interLp1, interLp2, tight;
     Biquad preEmph, postEmph;
     Adaa<TanhShape> a1, a2;
     Adaa<KneeShape> h1;
