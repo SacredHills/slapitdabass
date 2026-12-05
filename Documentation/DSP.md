@@ -59,11 +59,8 @@ These are circuit-*inspired* models. None is validated against measurements of h
 - Discrete changes (models, band mode, slope, oversampling) are applied under a short fade-out and fade-in.
 - Filter coefficients update every 64 samples; very fast automation of EQ or crossover may be audible.
 - Long (up to 0.5 s) IRs compute their FFT tail every 128 samples, a bursty load at tiny host buffers.
-- All distortion models band-limit before clipping, sag and drift bias with level, and roll off at 12 dB/oct after
-  clipping (set by Tone). Former hard-clip stages use a rounded knee. These are design choices, not circuit models,
-  and have not been judged by ear with real basses.
 - Factory cabinets are synthesised filter responses, not measurements of speakers.
-- The virtual microphones (`Cabinet/Microphone.h`) are designed filters: a voicing per mic type, darkening
+- The virtual microphones (`Cabinet/Microphone.h`) are designed filters: an "Original" type that is flat at the default spot, a voicing per other mic type, darkening
   towards the cone edge, proximity boost when close and one floor reflection. They are not measured and are
   bypassed for user IRs.
 - EQ pass filters above 12 dB/oct are cascaded Butterworth sections; Q scales the most resonant section.

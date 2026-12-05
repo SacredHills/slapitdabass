@@ -10,10 +10,8 @@ First working version.
 - Gate, transient shaper, per-band and master compression, 8-band dynamic EQ, limiter.
 - Dual cabinet convolution with six synthetic factory responses and WAV import.
 - Transpose, tuner, parallel DI, width, A/B, morph, undo, preset browser, 16 factory presets.
-- Drive and amp voicing: rounded clipping corners, treble roll-off after clipping, and gain sag and bias drift that
-  follow playing level, to sound less digital.
-- Fixed: Mid and High drives were far too weak at real band levels, so there was almost no distortion with the amp
-  off. Tube is now a three-stage high-gain circuit; Modern Djent uses it with the amp off.
+- Drive, amp and factory presets are those of the first build (later reworks were reverted after listening).
+- Mics add an "Original" type, the default, which adds no colour at the default position and distance.
 - Low-band gain-reduction meter on the Tone page. Much more distinct mic types and distance; mics that are not in
   the mix are flagged.
 - Tone page: larger display with draggable L/M/H band levels. Cab mics now follow the pointer and are labelled.

@@ -145,45 +145,6 @@ TEST_CASE (distortion_models_are_distinct_and_level_dependent)
         }
 }
 
-TEST_CASE (band_drives_distort_at_the_levels_a_band_receives)
-{
-    // after the crossover a band typically sits around -30 dBFS
-    auto thd = [] (int model, float drive)
-    {
-        Distortion d; d.prepare (192000); d.set ({ model, drive, 0.5f, 0.0f, 0.8f });
-        std::vector<float> y;
-        for (float v : sine (400, 192000, 96000, 0.0316)) y.push_back (d.process (v));
-        const double f1 = toneAmplitude (y, 400, 192000, 48000);
-        double h = 0;
-        for (int k = 2; k <= 15; ++k) { const double a = toneAmplitude (y, 400.0 * k, 192000, 48000); h += a * a; }
-        return 100.0 * std::sqrt (h) / f1;
-    };
-    for (int m = 0; m < kNumDistModels; ++m)
-    {
-        const double none = thd (m, 0.0f), half = thd (m, 0.5f), full = thd (m, 1.0f);
-        std::printf ("    %-13s THD%% at drive 0: %5.1f   0.5: %5.1f   1.0: %5.1f\n", distModelNames()[(size_t) m].c_str(), none, half, full);
-        CHECK (half > 12.0, "model %d is nearly clean at half drive (%.1f%%)", m, half);
-        CHECK (full > 20.0, "model %d too weak at full drive (%.1f%%)", m, full);
-    }
-}
-
-TEST_CASE (distortion_is_present_with_the_amp_off)
-{
-    for (double amplitude : { 0.05, 0.2 })     // a quiet and a healthy input level
-    {
-        EngineParams p;
-        p.ampOn = 0;
-        Rig r (48000, p);
-        const auto y = r.run (sine (400, 48000, 48000, amplitude))[0];
-        const double f1 = toneAmplitude (y, 400, 48000, 24000);
-        double h = 0;
-        for (int k = 2; k <= 15; ++k) { const double a = toneAmplitude (y, 400.0 * k, 48000, 24000); h += a * a; }
-        const double thd = 100.0 * std::sqrt (h) / f1;
-        std::printf ("    input %.2f, amp off: THD %.1f%%\n", amplitude, thd);
-        CHECK (thd > 5.0, "no audible distortion with the amp off (%.1f%%)", thd);
-    }
-}
-
 TEST_CASE (amplifiers_are_distinct)
 {
     const double fs = 192000;
@@ -378,6 +339,14 @@ TEST_CASE (virtual_mics_behave_like_mics)
             CHECK (d > 3.0, "mics %d and %d sound the same", m, o);
         }
     }
+}
+
+TEST_CASE (original_mic_adds_nothing_at_the_default_spot)
+{
+    VirtualMic m; m.prepare (48000); m.set (0, 0.3f, 0.2f);
+    double err = 0;
+    for (float x : whiteNoise (4800, 0.5, 9)) err = std::max (err, (double) std::abs (m.process (x) - x));
+    CHECK (err < 1.0e-4, "default mic colours the sound (%.6f)", err);
 }
 
 TEST_CASE (cab_pan_and_polarity)

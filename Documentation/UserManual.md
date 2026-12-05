@@ -37,7 +37,7 @@ The top strip is always visible: input, gate, transpose, limiter ceiling and out
 ### Cab microphones
 Each cabinet has its own virtual mic, labelled **A** or **B**. The picture shows half a speaker, from its centre
 (left) to its edge (right). Drag the mic: right is darker (toward the edge), down is further away (less low-end
-proximity boost). Double-click resets it. Each side also has a mic type (Dynamic Punch, Dynamic Warm, Dynamic Tight, Condenser, Ribbon Smooth,
+proximity boost). Double-click resets it. Each side also has a mic type (Original, which is the default and adds no colour until you move it, Dynamic Punch, Dynamic Warm, Dynamic Tight, Condenser, Ribbon Smooth,
 Ribbon Dark), level, pan (stereo only) and polarity (**Phase**). **A / B** blends the two.
 
 The top right of each picture shows how much of the cab sound that mic provides. With **A / B** fully at one side the

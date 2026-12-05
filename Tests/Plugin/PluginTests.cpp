@@ -273,7 +273,7 @@ static double toneChange (const char* id, float a, float b, const char* preset =
 static void testMicsAudible()
 {
     // through the real processor: every mic control must change the tone, not just the level
-    for (int m = 1; m < 6; ++m)
+    for (int m = 1; m < 7; ++m)
     {
         const auto c = toneChange ("cab_a_mic", 0, (float) m);
         std::printf ("    mic 0 -> %d: %.2f\n", m, c);

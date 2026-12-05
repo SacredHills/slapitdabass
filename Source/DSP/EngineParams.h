@@ -47,7 +47,7 @@ struct EngineParams
           ampPresence = 0.5f, ampMaster = 0.5f, ampCharacter = 0.5f, ampIncludeLow = 0;
     // cabinet
     float cabOn = 1, cabBlend = 0, cabLowCut = 30, cabHighCut = 10000, cabOutput = 0;
-    CabSlotParams cabA, cabB { 1, 0, 3, 0.3f, 0.2f, 0, 0 };
+    CabSlotParams cabA, cabB { 1, 0, 0, 0.3f, 0.2f, 0, 0 };
     // eq
     float eqBypass = 0;
     std::array<EqParams, kEqBands> eq;

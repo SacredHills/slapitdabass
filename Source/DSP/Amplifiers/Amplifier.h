@@ -35,7 +35,7 @@ public:
         fastEnv.reset(); sagEnv.reset(); sustainEnv.reset();
         for (auto* f : { &hpIn, &lpA, &hpA, &hpB, &lpOut, &hpOut, &muffLp, &muffHp }) f->reset();
         for (auto* f : { &pre, &eqBass, &eqMid, &eqTreble, &eqPres }) f->reset();
-        t1.reset(); t2.reset(); h1.reset(); h2.reset(); rect.reset(); smooth.reset();
+        t1.reset(); t2.reset(); h1.reset(); h2.reset(); rect.reset();
     }
 
     void set (const AmpSettings& next) noexcept
@@ -43,8 +43,6 @@ public:
         s = next;
         model = (AmpModel) std::clamp (s.model, 0, (int) AmpModel::Count - 1);
         auto db = [] (float knob, double range) { return (knob - 0.5) * 2.0 * range; };
-        static constexpr double ceilingHz[] = { 6500.0, 8000.0, 6000.0, 6000.0 };
-        smooth.set (FilterType::LowPass, ceilingHz[(int) model], 0.707, 0, fs);
         drive = dbToGain (s.gain * 36.0f);
         master = dbToGain ((s.master - 0.5f) * 24.0f);
 
@@ -85,22 +83,17 @@ public:
 
     float process (float x) noexcept
     {
-        return smooth.process (voice (x)) * master;
-    }
-
-private:
-    float voice (float x) noexcept
-    {
         switch (model)
         {
-            case AmpModel::ModernGrind:    return grind (x);
-            case AmpModel::TubeGrowl:      return growl (x);
-            case AmpModel::SolidStateFury: return fury (x);
+            case AmpModel::ModernGrind:    return grind (x) * master;
+            case AmpModel::TubeGrowl:      return growl (x) * master;
+            case AmpModel::SolidStateFury: return fury (x) * master;
             case AmpModel::NuclearFuzz:
-            default:                       return nuclear (x);
+            default:                       return nuclear (x) * master;
         }
     }
 
+private:
     // Parallel clean low-mids with a tight, diode-clipped upper path.
     float grind (float x) noexcept
     {
@@ -161,9 +154,9 @@ private:
     PassiveToneStack stack;
     Envelope fastEnv, sagEnv, sustainEnv;
     OnePole hpIn, lpA, hpA, hpB, lpOut, hpOut, muffLp, muffHp;
-    Biquad pre, eqBass, eqMid, eqTreble, eqPres, smooth;
+    Biquad pre, eqBass, eqMid, eqTreble, eqPres;
     Adaa<TanhShape> t1, t2;
-    Adaa<KneeShape> h1, h2;
+    Adaa<HardShape> h1, h2;
     Adaa<RectShape> rect;
 };
 /** Loudness compensation per amp model and gain setting, measured once off the audio thread
