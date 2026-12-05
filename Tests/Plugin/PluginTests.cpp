@@ -198,18 +198,52 @@ static void testMicDrag (PluginProcessor& p, juce::Component& view)
     auto& stage = *stages[0];
     auto drag = [&] (juce::Point<float> to)
     {
-        stage.mouseDown (mouseAt (stage, to));
+        const auto from = stage.micPoint();
+        stage.mouseDown (mouseAt (stage, from));
         stage.mouseDrag (mouseAt (stage, to));
         stage.mouseUp (mouseAt (stage, to));
     };
     const float otherPos = getParam (p, "cab_b_pos");
+    // the mic stays under the pointer, in both directions
+    for (const auto to : { juce::Point<float> (200.0f, 140.0f), juce::Point<float> (330.0f, 200.0f), juce::Point<float> (160.0f, 110.0f) })
+    {
+        drag (to);
+        CHECK (stage.micPoint().getDistanceFrom (to) < 4.0f, "mic follows the pointer");
+    }
     drag ({ (float) stage.getWidth(), (float) stage.getHeight() });
-    CHECK (getParam (p, "cab_a_pos") > 0.99f && getParam (p, "cab_a_dist") > 0.99f, "drag to the far corner");
-    drag ({ 112.0f + ((float) stage.getWidth() - 112.0f) * 0.5f, 0.0f });
+    CHECK (getParam (p, "cab_a_pos") > 0.99f && getParam (p, "cab_a_dist") > 0.99f, "drag to the far edge");
+    drag ({ 0.0f, 0.0f });
     CHECK (getParam (p, "cab_a_pos") < 0.01f && getParam (p, "cab_a_dist") < 0.01f, "drag to centre, close");
     CHECK (std::abs (getParam (p, "cab_b_pos") - otherPos) < 1.0e-6f, "mic B must not move");
     stage.mouseDoubleClick (mouseAt (stage, {}));
     CHECK (std::abs (getParam (p, "cab_a_pos") - 0.3f) < 1.0e-3f && std::abs (getParam (p, "cab_a_dist") - 0.2f) < 1.0e-3f, "double-click reset");
+}
+
+static void testLevelDrag (PluginProcessor& p, juce::Component& view)
+{
+    std::vector<sidb::ui::CrossoverDisplay*> displays;
+    findAll (view, displays);
+    CHECK (displays.size() == 1, "one crossover display");
+    if (displays.size() != 1) return;
+    auto& d = *displays[0];
+    CHECK (d.getHeight() > 340, "display takes about half the window");
+    const char* ids[] = { "low_level", "mid_level", "high_level" };
+    for (int band = 0; band < 3; ++band)
+    {
+        const float before = getParam (p, ids[band]);
+        const float others = getParam (p, ids[(band + 1) % 3]);
+        const auto from = d.nodePoint (band);
+        const auto to = from.translated (0.0f, -40.0f);
+        d.mouseDown (mouseAt (d, from));
+        d.mouseDrag (mouseAt (d, to));
+        d.mouseUp (mouseAt (d, to));
+        CHECK (getParam (p, ids[band]) > before + 3.0f, "dragging up raises the level");
+        CHECK (d.nodePoint (band).getDistanceFrom (to) < 3.0f, "point follows the pointer");
+        CHECK (std::abs (getParam (p, ids[(band + 1) % 3]) - others) < 1.0e-6f, "other bands unchanged");
+        d.mouseDoubleClick (mouseAt (d, d.nodePoint (band)));
+        auto* q = p.apvts.getParameter (ids[band]);
+        CHECK (std::abs (q->getValue() - q->getDefaultValue()) < 1.0e-4f, "double-click resets the level");
+    }
 }
 
 static void testEditor (const juce::File& shots)
@@ -224,8 +258,11 @@ static void testEditor (const juce::File& shots)
     collectIds (view, ids);
     for (const auto& s : parameterSpecs()) CHECK (ids.contains (juce::String (s.id)), "no control for " + juce::String (s.id));
     render (p, 2, 512, 48000);
+    view.showPage (0);
+    testLevelDrag (p, view);
     view.showPage (2);
     testMicDrag (p, view);
+    p.presets.loadByName ("Modern Djent");
     // show a steep slope in the EQ screenshot
     auto* slope = p.apvts.getParameter ("eq1_slope");
     slope->setValueNotifyingHost (1.0f);

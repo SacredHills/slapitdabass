@@ -1,11 +1,12 @@
 #pragma once
 #include "../../PluginProcessor/PluginProcessor.h"
 #include "../Controls/Controls.h"
+#include "../../DSP/Cabinet/Microphone.h"
 
 namespace sidb::ui
 {
-/** One virtual microphone in front of a speaker. Drag it: sideways = cone position,
-    downwards = distance. Original artwork. */
+/** One virtual microphone below a speaker, seen from centre (left) to edge (right). The mic follows
+    the pointer: sideways = cone position, downwards = distance. Original artwork. */
 class MicStage final : public juce::Component, public juce::SettableTooltipClient
 {
 public:
@@ -24,7 +25,7 @@ public:
         // the cabinet, showing how many drivers it has
         static constexpr int drivers[] = { 4, 8, 1, 2, 6, 0 };
         const int count = drivers[juce::jlimit (0, 5, juce::roundToInt (value ("ir")))];
-        auto cab = juce::Rectangle<float> (12.0f, 28.0f, 84.0f, count >= 6 ? 150.0f : 96.0f);
+        auto cab = juce::Rectangle<float> (12.0f, 92.0f, 84.0f, count >= 6 ? 150.0f : 96.0f);
         g.setColour (juce::Colour (0xff25272c));
         g.fillRoundedRectangle (cab, 5.0f);
         g.setColour (colour::panelEdge);
@@ -44,58 +45,73 @@ public:
         g.setFont (font (11.0f));
         g.drawText (count > 0 ? factoryIrName (juce::roundToInt (value ("ir"))) : "Direct (no cab)", 6, (int) cab.getBottom() + 4, 100, 14, juce::Justification::centred);
 
-        // the close-up speaker
-        const auto c = centre();
-        const float r = radius();
-        const float rings[] = { 1.0f, 0.9f, 0.72f, 0.54f, 0.36f, 0.2f };
-        for (float k : rings)
-        {
-            g.setColour (juce::Colour (0xff17181b).brighter ((1.0f - k) * 0.35f));
-            g.fillEllipse (juce::Rectangle<float> (2 * r * k, 2 * r * k).withCentre (c));
-            g.setColour (colour::panelEdge);
-            g.drawEllipse (juce::Rectangle<float> (2 * r * k, 2 * r * k).withCentre (c), 1.0f);
-        }
-
-        g.setFont (font (11.0f, true));
+        g.setFont (font (15.0f, true));
         g.setColour (tint);
-        g.drawText (slot == 0 ? "MIC A" : "MIC B", 10, 6, 60, 16, juce::Justification::centredLeft);
-        if (user)
-        {
-            g.setColour (colour::text);
-            g.drawFittedText ("Custom IR loaded:\nmic placement is part of the file", getLocalBounds().reduced (20), juce::Justification::centredBottom, 2);
-            return;
-        }
-        g.setFont (font (10.5f));
+        g.drawText (juce::String ("MIC ") + letter() + "  -  " + micName (juce::roundToInt (value ("mic"))), 10, 6, getWidth() - 20, 18, juce::Justification::centredLeft);
+
+        // half a speaker: dust cap at the left (centre), surround at the right (edge)
+        const auto a = dragArea();
+        const float top = 32.0f, depth = a.getY() - top - 12.0f;
+        juce::Path cone;
+        cone.startNewSubPath (a.getX(), top);
+        cone.lineTo (a.getRight() + 14.0f, top);
+        cone.lineTo (a.getRight() + 14.0f, top + 8.0f);
+        cone.quadraticTo (a.getCentreX(), top + depth * 0.55f, a.getX() + a.getWidth() * 0.24f, top + depth * 0.62f);
+        cone.quadraticTo (a.getX() + a.getWidth() * 0.2f, top + depth, a.getX(), top + depth);
+        cone.closeSubPath();
+        g.setColour (juce::Colour (0xff2b2e34));
+        g.fillPath (cone);
         g.setColour (colour::dim);
-        g.drawText ("centre", juce::Rectangle<float> (c.x - 30, c.y - 20, 60, 12), juce::Justification::centred);
-        g.drawText ("edge", juce::Rectangle<float> (c.x + r - 36, c.y - 20, 40, 12), juce::Justification::centred);
+        g.strokePath (cone, juce::PathStrokeType (1.2f));
 
+        g.setColour (colour::panelEdge.withAlpha (0.6f));
+        for (int i = 0; i <= 4; ++i) g.drawVerticalLine ((int) (a.getX() + a.getWidth() * (float) i / 4.0f), a.getY(), a.getBottom());
+        for (int i = 0; i <= 2; ++i) g.drawHorizontalLine ((int) (a.getY() + a.getHeight() * (float) i / 2.0f), a.getX(), a.getRight());
+        g.setFont (font (11.0f));
+        g.setColour (colour::dim);
+        g.drawText ("CENTRE", juce::Rectangle<float> (a.getX(), a.getBottom() + 3.0f, 60.0f, 13.0f), juce::Justification::centredLeft);
+        g.drawText ("EDGE", juce::Rectangle<float> (a.getRight() - 60.0f, a.getBottom() + 3.0f, 60.0f, 13.0f), juce::Justification::centredRight);
+        g.drawText ("close", juce::Rectangle<float> (a.getRight() + 3.0f, a.getY() - 6.0f, 30.0f, 12.0f), juce::Justification::centredLeft);
+        g.drawText ("far", juce::Rectangle<float> (a.getRight() + 3.0f, a.getBottom() - 6.0f, 30.0f, 12.0f), juce::Justification::centredLeft);
+
+        // the mic points up at the speaker; its letter is on the body
         const auto m = micPoint();
-        const float size = 1.0f - 0.3f * value ("dist");
-        g.setColour (tint.withAlpha (0.35f));
-        g.drawLine (c.x, c.y, m.x, m.y, 1.0f);
-        juce::Path mic;
-        mic.addRoundedRectangle (-9.0f, -9.0f, 18.0f, 18.0f, 9.0f);
-        mic.addRoundedRectangle (-5.0f, 7.0f, 10.0f, 24.0f, 3.0f);
-        mic.applyTransform (juce::AffineTransform::scale (size).rotated (-0.5f).translated (m.x, m.y));
+        g.setColour (tint.withAlpha (0.45f));
+        g.drawLine (m.x, top + depth * 0.7f, m.x, m.y - 13.0f, 1.0f);
+        const auto head = juce::Rectangle<float> (26.0f, 26.0f).withCentre (m);
         g.setColour (tint);
-        g.fillPath (mic);
+        g.fillRoundedRectangle (m.x - 7.0f, m.y + 9.0f, 14.0f, 24.0f, 3.0f);
+        g.fillEllipse (head);
         g.setColour (colour::text);
-        g.strokePath (mic, juce::PathStrokeType (1.2f));
+        g.drawEllipse (head, 1.5f);
+        g.setColour (colour::well);
+        g.setFont (font (14.0f, true));
+        g.drawText (letter(), head, juce::Justification::centred);
+    }
+
+    /** The mic is centred on this point. */
+    juce::Point<float> micPoint() const
+    {
+        const auto a = dragArea();
+        return { a.getX() + value ("pos") * a.getWidth(), a.getY() + value ("dist") * a.getHeight() };
     }
 
     void mouseDown (const juce::MouseEvent& e) override
     {
-        if (proc.userIrFile (slot) != juce::File()) return;
+        if (proc.userIrFile (slot) != juce::File() || e.position.x < 108.0f) return;
         dragging = true;
+        // grabbing the mic keeps it under the same spot of the pointer; clicking elsewhere moves it there
+        grabOffset = e.position.getDistanceFrom (micPoint()) < 18.0f ? e.position - micPoint() : juce::Point<float>();
         for (auto* s : { "pos", "dist" }) param (s).beginChangeGesture();
         mouseDrag (e);
     }
     void mouseDrag (const juce::MouseEvent& e) override
     {
         if (! dragging) return;
-        set ("pos", std::abs (e.position.x - centre().x) / radius());
-        set ("dist", (e.position.y - centre().y) / (radius() * 0.8f));
+        const auto a = dragArea();
+        const auto at = e.position - grabOffset;
+        set ("pos", (at.x - a.getX()) / a.getWidth());
+        set ("dist", (at.y - a.getY()) / a.getHeight());
         repaint();
     }
     void mouseUp (const juce::MouseEvent&) override
@@ -114,9 +130,11 @@ public:
     }
 
 private:
-    juce::Point<float> centre() const { return { 112.0f + ((float) getWidth() - 112.0f) * 0.5f, (float) getHeight() * 0.46f }; }
-    float radius() const { return std::min (((float) getWidth() - 124.0f) * 0.5f, (float) getHeight() * 0.44f); }
-    juce::Point<float> micPoint() const { return centre() + juce::Point<float> (value ("pos") * radius(), value ("dist") * radius() * 0.8f); }
+    juce::Rectangle<float> dragArea() const
+    {
+        return { 132.0f, 92.0f, std::max (10.0f, (float) getWidth() - 132.0f - 40.0f), std::max (10.0f, (float) getHeight() - 92.0f - 40.0f) };
+    }
+    const char* letter() const { return slot == 0 ? "A" : "B"; }
     float value (const char* s) const { return proc.apvts.getRawParameterValue (prefix + s)->load(); }
     juce::RangedAudioParameter& param (const char* s) { return *proc.apvts.getParameter (prefix + s); }
     void set (const char* s, float v) { auto& q = param (s); q.setValueNotifyingHost (q.convertTo0to1 (juce::jlimit (0.0f, 1.0f, v))); }
@@ -125,5 +143,6 @@ private:
     const int slot;
     const juce::String prefix;
     bool dragging = false;
+    juce::Point<float> grabOffset;
 };
 } // namespace sidb::ui

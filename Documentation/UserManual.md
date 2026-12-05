@@ -14,7 +14,7 @@ width -> output trim -> limiter.
 ## Quick start
 1. Set **Input** so your hardest notes peak around -12 to -6 dBFS.
 2. Load a preset (click its name in the top bar).
-3. On **TONE**, drag the two crossover lines, then balance the Low, Mid and High **Level** knobs.
+3. On **TONE**, drag the two crossover lines sideways, then drag the **L**, **M** and **H** points up or down to balance the band levels (double-click a point to reset it).
 4. Turn on **Gate** and raise the threshold until noise disappears between notes.
 
 ## Controls
@@ -33,9 +33,9 @@ The top strip is always visible: input, gate, transpose, limiter ceiling and out
 | Advanced > Output and tuner | Chromatic tuner, oversampling, transpose, output-stage options |
 
 ### Cab microphones
-Each cabinet has its own virtual mic. Drag the mic in the picture: sideways moves it from the cone centre
-(brighter) to the edge (darker), downwards moves it further away (less low-end proximity boost). Double-click
-resets it. Each side also has a mic type (Dynamic Punch, Dynamic Warm, Dynamic Tight, Condenser, Ribbon Smooth,
+Each cabinet has its own virtual mic, labelled **A** or **B**. The picture shows half a speaker, from its centre
+(left) to its edge (right). Drag the mic: right is darker (toward the edge), down is further away (less low-end
+proximity boost). Double-click resets it. Each side also has a mic type (Dynamic Punch, Dynamic Warm, Dynamic Tight, Condenser, Ribbon Smooth,
 Ribbon Dark), level, pan (stereo only) and polarity (**Phase**). **A / B** blends the two.
 
 The mics and positions are filter-based approximations, not measurements of real microphones or speakers.

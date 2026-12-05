@@ -90,7 +90,7 @@ public:
         : title (std::move (t)), tint (c),
           power (p.apvts, band + (compression ? "_comp_on" : "_dist_on"), "ON"),
           solo (p.apvts, band + "_solo", "SOLO"), mute (p.apvts, band + "_mute", "MUTE"),
-          big (p.apvts, band + (compression ? "_comp_thresh" : "_drive"), compression ? "COMPRESS (threshold)" : "DRIVE", c),
+          big (p.apvts, band + (compression ? "_comp_thresh" : "_drive"), compression ? "THRESHOLD" : "DRIVE", c),
           second (p.apvts, band + (compression ? "_drive" : "_tone"), compression ? "SATURATE" : "TONE", c),
           level (p.apvts, band + "_level", "LEVEL", c)
     {
@@ -109,18 +109,19 @@ public:
     }
     void resized() override
     {
-        auto r = getLocalBounds().reduced (16);
+        auto r = getLocalBounds().reduced (12);
         r.removeFromTop (28);
-        auto row = r.removeFromTop (26);
-        power.setBounds (row.removeFromLeft (52));
-        mute.setBounds (row.removeFromRight (58));
-        row.removeFromRight (6);
-        solo.setBounds (row.removeFromRight (58));
-        if (model != nullptr) model->setBounds (r.removeFromTop (34).withTrimmedTop (8)); else r.removeFromTop (34);
-        auto bottom = r.removeFromBottom (118);
-        big.setBounds (r.withSizeKeepingCentre (std::min (220, r.getWidth()), r.getHeight() - 8));
-        second.setBounds (bottom.removeFromLeft (bottom.getWidth() / 2).withSizeKeepingCentre (110, 114));
-        level.setBounds (bottom.withSizeKeepingCentre (110, 114));
+        auto row = r.removeFromTop (22);
+        power.setBounds (row.removeFromLeft (40));
+        mute.setBounds (row.removeFromRight (48));
+        row.removeFromRight (4);
+        solo.setBounds (row.removeFromRight (48));
+        if (model != nullptr) model->setBounds (row.reduced (10, 0));
+        auto knobs = r.withSizeKeepingCentre (std::min (330, r.getWidth()), std::min (126, r.getHeight()));
+        const int side = knobs.getWidth() * 3 / 10;
+        big.setBounds (knobs.removeFromLeft (knobs.getWidth() - 2 * side));
+        second.setBounds (knobs.removeFromLeft (side).withTrimmedTop (14));
+        level.setBounds (knobs.withTrimmedTop (14));
     }
 private:
     juce::String title;
@@ -145,7 +146,7 @@ public:
     void resized() override
     {
         auto r = getLocalBounds();
-        spectrum.setBounds (r.removeFromTop (150));
+        spectrum.setBounds (r.removeFromTop (r.getHeight() * 3 / 5));
         r.removeFromTop (6);
         auto row = r.removeFromTop (24);
         mode.setBounds (row.removeFromLeft (130));
@@ -291,7 +292,7 @@ class MicColumn final : public juce::Component
 public:
     MicColumn (PluginProcessor& p, int slotIndex)
         : proc (p), slot (slotIndex), id (slotIndex == 0 ? "cab_a_" : "cab_b_"),
-          cabinet (p.apvts, id + "ir", "Cabinet"), mic (p.apvts, id + "mic", "Microphone"), phase (p.apvts, id + "phase", "PHASE"),
+          cabinet (p.apvts, id + "ir", slotIndex == 0 ? "Cabinet A" : "Cabinet B"), mic (p.apvts, id + "mic", slotIndex == 0 ? "Microphone A" : "Microphone B"), phase (p.apvts, id + "phase", "PHASE"),
           position (p.apvts, id + "pos", "Position", tint()), distance (p.apvts, id + "dist", "Distance", tint()),
           level (p.apvts, id + "level", "Level", tint()), pan (p.apvts, id + "pan", "Pan", tint()), stage (p, slotIndex)
     {

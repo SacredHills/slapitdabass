@@ -77,16 +77,17 @@ protected:
     }
 };
 
-/** Input/output spectrum with draggable crossover points. Double-click a handle to type a frequency. */
+/** Input/output spectrum with the band split drawn over it. Drag the L / M / H points up and down
+    for band level, and the vertical lines sideways for the crossover frequencies. */
 class CrossoverDisplay final : public FrequencyPlot, public juce::SettableTooltipClient
 {
 public:
     explicit CrossoverDisplay (PluginProcessor& p) : proc (p)
     {
-        setTooltip ("Drag the crossover lines. Double-click a line to type a frequency.");
+        setTooltip ("Drag L, M or H up and down for band level (double-click resets). Drag the vertical lines for the crossovers (double-click to type).");
         editor.setJustification (juce::Justification::centred);
         editor.setInputRestrictions (7, "0123456789.");
-        editor.onReturnKey = [this] { if (editing != nullptr) setHz (editing, editor.getText().getFloatValue(), true); hideEditor(); };
+        editor.onReturnKey = [this] { if (editing != nullptr) setValue (editing, editor.getText().getFloatValue(), true); hideEditor(); };
         editor.onEscapeKey = [this] { hideEditor(); };
         editor.onFocusLost = [this] { hideEditor(); };
         addChildComponent (editor);
@@ -97,78 +98,196 @@ public:
         out.update (proc.engine().outputFifo);
         repaint();
     }
+    /** Where the level handle of a band (0 low, 1 mid, 2 high) is drawn. */
+    juce::Point<float> nodePoint (int band) const
+    {
+        const double f1 = lowHz(), f2 = highHz();
+        const int mode = (int) value ("band_mode");
+        const double hz = mode == 2 ? std::sqrt (kMinHz * kMaxHz)
+                        : band == 0 ? std::sqrt (35.0 * f1)
+                        : band == 1 ? std::sqrt (f1 * (mode == 1 ? 8000.0 : f2))
+                                    : std::sqrt (f2 * 12000.0);
+        return { xFor (hz), levelY (value (levelId (band))) };
+    }
+    bool hasBand (int band) const
+    {
+        const int mode = (int) value ("band_mode");
+        return mode == 0 || (mode == 1 && band < 2) || (mode == 2 && band == 1);
+    }
     void paint (juce::Graphics& g) override
     {
         drawGrid (g);
         const double fs = std::max (8000.0, proc.engine().sampleRate());
         const int mode = (int) value ("band_mode");
-        const float x1 = xFor (value ("xover_low")), x2 = xFor (std::max (value ("xover_high"), value ("xover_low") * 1.5f));
+        const float x1 = xFor (lowHz()), x2 = xFor (highHz());
         const float w = (float) getWidth(), h = (float) getHeight();
         auto zone = [&] (float a, float b, juce::Colour c, const char* name)
         {
-            g.setColour (c.withAlpha (0.07f));
+            g.setColour (c.withAlpha (0.05f));
             g.fillRect (a, 0.0f, b - a, h);
             g.setColour (c);
-            g.setFont (font (11.0f, true));
-            g.drawText (name, juce::Rectangle<float> (a, 4.0f, b - a, 14.0f), juce::Justification::centred);
+            g.setFont (font (12.0f, true));
+            g.drawText (name, juce::Rectangle<float> (a, 6.0f, b - a, 14.0f), juce::Justification::centred);
         };
         if (mode == 2) zone (0, w, colour::mid, "FULL BAND");
         else if (mode == 1) { zone (0, x1, colour::low, "LOW"); zone (x1, w, colour::mid, "MID / HIGH"); }
         else { zone (0, x1, colour::low, "LOW"); zone (x1, x2, colour::mid, "MID"); zone (x2, w, colour::high, "HIGH"); }
-        drawSpectrum (g, in, fs, colour::dim.withAlpha (0.6f), false);
-        drawSpectrum (g, out, fs, colour::accent, true);
-        auto handle = [&] (float x, const char* id)
+        drawSpectrum (g, in, fs, colour::dim.withAlpha (0.45f), false);
+        drawSpectrum (g, out, fs, colour::accent.withAlpha (0.55f), true);
+
+        g.setColour (colour::panelEdge.withAlpha (0.8f));
+        g.drawHorizontalLine ((int) levelY (0.0f), 0.0f, w);
+
+        // each band's split filter at its level, and their sum
+        const bool anySolo = (hasBand (0) && value ("low_solo") > 0.5f) || (hasBand (1) && value ("mid_solo") > 0.5f)
+                             || (hasBand (2) && value ("high_solo") > 0.5f);
+        auto audible = [&] (int b)
         {
+            const juce::String n = bandName (b);
+            return value (n + "_mute") < 0.5f && (! anySolo || value (n + "_solo") > 0.5f);
+        };
+        juce::Path curves[3], sum;
+        for (int x = 0; x <= getWidth(); x += 3)
+        {
+            double total = 0;
+            for (int b = 0; b < 3; ++b)
+            {
+                if (! hasBand (b)) continue;
+                const double mag = splitMagnitude (b, hzFor ((float) x)) * juce::Decibels::decibelsToGain (value (levelId (b)));
+                if (audible (b)) total += mag;
+                const float y = std::min (h + 4.0f, levelY ((float) juce::Decibels::gainToDecibels (mag, -90.0)));
+                if (x == 0) curves[b].startNewSubPath (0, y); else curves[b].lineTo ((float) x, y);
+            }
+            const float y = std::min (h + 4.0f, levelY ((float) juce::Decibels::gainToDecibels (total, -90.0)));
+            if (x == 0) sum.startNewSubPath (0, y); else sum.lineTo ((float) x, y);
+        }
+        for (int b = 0; b < 3; ++b)
+            if (hasBand (b))
+            {
+                g.setColour (bandColour (b).withAlpha (audible (b) ? 0.9f : 0.3f));
+                g.strokePath (curves[b], juce::PathStrokeType (1.4f));
+            }
+        g.setColour (colour::text);
+        g.strokePath (sum, juce::PathStrokeType (2.2f));
+
+        auto line = [&] (float x, const char* id)
+        {
+            const auto pill = juce::Rectangle<float> (x - 30.0f, h - 34.0f, 60.0f, 18.0f);
+            g.setColour (colour::text.withAlpha (0.45f));
+            g.fillRect (x - 0.5f, 22.0f, 1.0f, h - 22.0f);
             g.setColour (colour::text);
-            g.fillRect (x - 1.0f, 0.0f, 2.0f, h);
-            g.fillRoundedRectangle (x - 28.0f, h * 0.5f - 9.0f, 56.0f, 18.0f, 3.0f);
+            g.fillRoundedRectangle (pill, 3.0f);
             g.setColour (colour::well);
             g.setFont (font (11.0f, true));
-            g.drawText (juce::String (juce::roundToInt (value (id))) + " Hz", juce::Rectangle<float> (x - 28.0f, h * 0.5f - 9.0f, 56.0f, 18.0f), juce::Justification::centred);
+            g.drawText (juce::String (juce::roundToInt (value (id))) + " Hz", pill, juce::Justification::centred);
         };
-        if (mode != 2) handle (x1, "xover_low");
-        if (mode == 0) handle (x2, "xover_high");
+        if (mode != 2) line (x1, "xover_low");
+        if (mode == 0) line (x2, "xover_high");
+
+        for (int b = 0; b < 3; ++b)
+        {
+            if (! hasBand (b)) continue;
+            const auto c = nodePoint (b);
+            const auto dot = juce::Rectangle<float> (24.0f, 24.0f).withCentre (c);
+            g.setColour (audible (b) ? bandColour (b) : colour::panelEdge);
+            g.fillEllipse (dot);
+            g.setColour (colour::text);
+            g.drawEllipse (dot, b == node ? 2.5f : 1.2f);
+            g.setColour (colour::well);
+            g.setFont (font (12.0f, true));
+            g.drawText (b == 0 ? "L" : b == 1 ? "M" : "H", dot, juce::Justification::centred);
+            g.setColour (colour::text);
+            g.setFont (font (11.0f));
+            g.drawText (juce::String (value (levelId (b)), 1) + " dB", dot.withSizeKeepingCentre (70.0f, 14.0f).translated (0.0f, -22.0f), juce::Justification::centred);
+        }
     }
     void mouseDown (const juce::MouseEvent& e) override
     {
-        dragging = hit (e.position.x);
-        if (dragging != nullptr) param (dragging).beginChangeGesture();
+        node = hitNode (e.position);
+        dragging = node >= 0 ? levelId (node) : hitLine (e.position.x);
+        if (dragging == nullptr) return;
+        grabOffset = node >= 0 ? e.position.y - nodePoint (node).y : 0.0f;
+        param (dragging).beginChangeGesture();
     }
-    void mouseDrag (const juce::MouseEvent& e) override { if (dragging != nullptr) setHz (dragging, (float) hzFor (e.position.x), false); }
+    void mouseDrag (const juce::MouseEvent& e) override
+    {
+        if (dragging == nullptr) return;
+        setValue (dragging, node >= 0 ? levelForY (e.position.y - grabOffset) : (float) hzFor (e.position.x), false);
+        repaint();
+    }
     void mouseUp (const juce::MouseEvent&) override
     {
         if (dragging != nullptr) param (dragging).endChangeGesture();
         dragging = nullptr;
+        node = -1;
+        repaint();
     }
     void mouseDoubleClick (const juce::MouseEvent& e) override
     {
-        editing = hit (e.position.x);
+        const int n = hitNode (e.position);
+        if (n >= 0)
+        {
+            auto& q = param (levelId (n));
+            q.beginChangeGesture(); q.setValueNotifyingHost (q.getDefaultValue()); q.endChangeGesture();
+            repaint();
+            return;
+        }
+        editing = hitLine (e.position.x);
         if (editing == nullptr) return;
-        editor.setBounds (juce::jlimit (0, getWidth() - 70, (int) e.position.x - 35), getHeight() / 2 + 14, 70, 22);
+        editor.setBounds (juce::jlimit (0, getWidth() - 70, (int) e.position.x - 35), getHeight() - 60, 70, 22);
         editor.setText (juce::String (juce::roundToInt (value (editing))), false);
         editor.setVisible (true);
         editor.grabKeyboardFocus();
     }
     void mouseMove (const juce::MouseEvent& e) override
     {
-        setMouseCursor (hit (e.position.x) != nullptr ? juce::MouseCursor::LeftRightResizeCursor : juce::MouseCursor::NormalCursor);
+        setMouseCursor (hitNode (e.position) >= 0 ? juce::MouseCursor::UpDownResizeCursor
+                        : hitLine (e.position.x) != nullptr ? juce::MouseCursor::LeftRightResizeCursor : juce::MouseCursor::NormalCursor);
     }
 private:
-    float value (const char* id) const { return proc.apvts.getRawParameterValue (id)->load(); }
-    juce::RangedAudioParameter& param (const char* id) { return *proc.apvts.getParameter (id); }
-    const char* hit (float x) const
+    static constexpr float kTopDb = 24.0f, kBottomDb = -42.0f;
+    float levelY (float db) const { return juce::jmap (db, kTopDb, kBottomDb, 0.0f, (float) getHeight()); }
+    float levelForY (float y) const { return juce::jmap (y, 0.0f, (float) getHeight(), kTopDb, kBottomDb); }
+    static const char* bandName (int b) { return b == 0 ? "low" : b == 1 ? "mid" : "high"; }
+    static const char* levelId (int b) { return b == 0 ? "low_level" : b == 1 ? "mid_level" : "high_level"; }
+    static juce::Colour bandColour (int b) { return b == 0 ? colour::low : b == 1 ? colour::mid : colour::high; }
+    double lowHz() const { return value ("xover_low"); }
+    double highHz() const { return std::max (value ("xover_high"), value ("xover_low") * 1.5f); }
+
+    /** Linkwitz-Riley magnitude of the path that feeds one band. */
+    double splitMagnitude (int band, double hz) const
     {
         const int mode = (int) value ("band_mode");
-        if (mode != 2 && std::abs (x - xFor (value ("xover_low"))) < 28) return "xover_low";
-        if (mode == 0 && std::abs (x - xFor (value ("xover_high"))) < 28) return "xover_high";
+        if (mode == 2) return 1.0;
+        const int slope = juce::jlimit (0, 2, (int) value ("xover_slope"));
+        const double n = slope == 0 ? 2.0 : slope == 1 ? 4.0 : 8.0;
+        const double a = std::pow (hz / lowHz(), n), b = std::pow (hz / highHz(), n);
+        if (band == 0) return 1.0 / (1.0 + a);
+        const double aboveLow = a / (1.0 + a);
+        if (mode == 1) return aboveLow;
+        return band == 1 ? aboveLow / (1.0 + b) : aboveLow * b / (1.0 + b);
+    }
+    float value (const juce::String& id) const { return proc.apvts.getRawParameterValue (id)->load(); }
+    juce::RangedAudioParameter& param (const char* id) { return *proc.apvts.getParameter (id); }
+    int hitNode (juce::Point<float> at) const
+    {
+        for (int b = 0; b < 3; ++b)
+            if (hasBand (b) && at.getDistanceFrom (nodePoint (b)) < 18.0f) return b;
+        return -1;
+    }
+    const char* hitLine (float x) const
+    {
+        const int mode = (int) value ("band_mode");
+        if (mode != 2 && std::abs (x - xFor (lowHz())) < 14) return "xover_low";
+        if (mode == 0 && std::abs (x - xFor (highHz())) < 14) return "xover_high";
         return nullptr;
     }
-    void setHz (const char* id, float hz, bool gesture)
+    void setValue (const char* id, float v, bool gesture)
     {
         auto& p = param (id);
         const auto range = p.getNormalisableRange();
         if (gesture) p.beginChangeGesture();
-        p.setValueNotifyingHost (p.convertTo0to1 (juce::jlimit (range.start, range.end, hz)));
+        p.setValueNotifyingHost (p.convertTo0to1 (juce::jlimit (range.start, range.end, v)));
         if (gesture) p.endChangeGesture();
     }
     void hideEditor() { editor.setVisible (false); editing = nullptr; }
@@ -178,6 +297,8 @@ private:
     juce::TextEditor editor;
     const char* dragging = nullptr;
     const char* editing = nullptr;
+    int node = -1;
+    float grabOffset = 0.0f;
 };
 
 /** Eight-band EQ curve over the output spectrum. Drag nodes; mouse wheel changes Q. */
