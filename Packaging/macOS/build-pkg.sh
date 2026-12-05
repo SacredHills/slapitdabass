@@ -21,7 +21,8 @@ add() {  # <component id> <bundle> <install location>
     codesign --force --deep --sign - "$stage/$(basename "$bundle")"   # ad-hoc, not distributable
   fi
   pkgbuild --analyze --root "$stage" "$work/$id.plist" >/dev/null
-  /usr/libexec/PlistBuddy -c "Set :0:BundleIsRelocatable false" "$work/$id.plist"
+  # apps get a relocatable-bundle entry (turn it off); plugin bundles may have none
+  /usr/libexec/PlistBuddy -c "Set :0:BundleIsRelocatable false" "$work/$id.plist" >/dev/null 2>&1 || true
   pkgbuild --root "$stage" --component-plist "$work/$id.plist" --identifier "com.sacredhills.slapitdabass.$id" \
     --version "$version" --install-location "$dest" "$work/$id.pkg"
 }
