@@ -6,7 +6,7 @@ using namespace ui;
 
 MainView::MainView (PluginProcessor& p)
     : proc (p),
-      inGain (p.apvts, "in_gain", "Input"), outGain (p.apvts, "out_gain", "Output"),
+      inGain (p.apvts, "in_gain", "INPUT"), outGain (p.apvts, "out_gain", "Output"),
       gateThresh (p.apvts, "gate_thresh", "Gate Thresh"), ceiling (p.apvts, "limiter_ceiling", "Ceiling"),
       transpose (p.apvts, "transpose", "Transpose"),
       gateOn (p.apvts, "gate_on", "Gate"), limiterOn (p.apvts, "limiter_on", "Limiter"),
@@ -66,19 +66,30 @@ MainView::MainView (PluginProcessor& p)
     gateLight.setJustificationType (juce::Justification::centred);
     gateLight.setFont (font (11.0f, true));
 
-    pages.add (new MainPage (proc));
-    pages.add (new BandsPage (proc));
-    pages.add (new DynamicsPage (proc));
+    pages.add (new TonePage (proc));
+    auto* amp = new AmpPage (proc);
+    amp->parameterValue = [this] { return proc.apvts.getRawParameterValue ("amp_model")->load(); };
+    pages.add (amp);
     pages.add (new CabPage (proc));
     pages.add (new EqPage (proc));
+    pages.add (new BandsPage (proc));
+    pages.add (new DynamicsPage (proc));
     pages.add (new ToolsPage (proc));
-    const char* names[] = { "MAIN", "BANDS", "DYNAMICS", "CABINET", "EQ", "TUNER & TOOLS" };
-    for (int i = 0; i < pages.size(); ++i)
+    for (auto* pg : pages) addChildComponent (pg);
+
+    const char* names[] = { "TONE", "AMP", "CAB", "EQ", "ADVANCED" };
+    for (int i = 0; i < 5; ++i)
     {
-        addChildComponent (pages[i]);
         auto* t = tabs.add (new juce::TextButton (names[i]));
         t->onClick = [this, i] { showPage (i); };
         addAndMakeVisible (t);
+    }
+    const char* advanced[] = { "Bands", "Dynamics", "Output and tuner" };
+    for (int i = 0; i < 3; ++i)
+    {
+        auto* t = subTabs.add (new juce::TextButton (advanced[i]));
+        t->onClick = [this, i] { showPage (4 + i); };
+        addChildComponent (t);
     }
     addChildComponent (browser);
     setSize (kWidth, kHeight);
@@ -92,11 +103,14 @@ MainView::~MainView() { stopTimer(); setLookAndFeel (nullptr); }
 void MainView::showPage (int index)
 {
     page = juce::jlimit (0, pages.size() - 1, index);
-    for (int i = 0; i < pages.size(); ++i)
+    for (int i = 0; i < pages.size(); ++i) pages[i]->setVisible (i == page);
+    for (int i = 0; i < tabs.size(); ++i) tabs[i]->setToggleState (i == std::min (page, 4), juce::dontSendNotification);
+    for (int i = 0; i < subTabs.size(); ++i)
     {
-        pages[i]->setVisible (i == page);
-        tabs[i]->setToggleState (i == page, juce::dontSendNotification);
+        subTabs[i]->setVisible (page >= 4);
+        subTabs[i]->setToggleState (page == 4 + i, juce::dontSendNotification);
     }
+    resized();
     pages[page]->refresh();
 }
 
@@ -136,8 +150,8 @@ void MainView::paint (juce::Graphics& g)
     g.setColour (colour::dim);
     g.setFont (font (10.0f));
     g.drawText ("MODERN BASS PROCESSOR", 45, 30, 190, 12, juce::Justification::centredLeft);
-    drawPanel (g, { 8, 60, 96, kHeight - 68 }, "Input");
-    drawPanel (g, { kWidth - 104, 60, 96, kHeight - 68 }, "Output");
+    drawPanel (g, { 8, 58, 372, 100 }, {});
+    drawPanel (g, { kWidth - 300, 58, 292, 100 }, {});
 }
 
 void MainView::resized()
@@ -158,24 +172,33 @@ void MainView::resized()
     settings.setBounds (header.removeFromRight (76));
     cpu.setBounds (header);
 
-    inMeter.setBounds (34, 84, 44, 280);
-    inGain.setBounds (16, 374, 80, 88);
-    gateOn.setBounds (22, 472, 68, 24);
-    gateLight.setBounds (16, 498, 80, 16);
-    gateThresh.setBounds (16, 518, 80, 88);
-    transpose.setBounds (16, 620, 80, 88);
+    // global strip: input and gate on the left, section buttons in the middle, output on the right
+    inMeter.setBounds (18, 66, 34, 86);
+    inGain.setBounds (58, 64, 78, 90);
+    gateOn.setBounds (144, 80, 64, 28);
+    gateLight.setBounds (136, 112, 80, 16);
+    gateThresh.setBounds (216, 64, 78, 90);
+    transpose.setBounds (296, 64, 78, 90);
 
-    outMeter.setBounds (kWidth - 78, 84, 44, 280);
-    outGain.setBounds (kWidth - 96, 374, 80, 88);
-    limiterOn.setBounds (kWidth - 90, 472, 68, 24);
-    ceiling.setBounds (kWidth - 96, 518, 80, 88);
+    limiterOn.setBounds (kWidth - 288, 94, 72, 28);
+    ceiling.setBounds (kWidth - 208, 64, 78, 90);
+    outGain.setBounds (kWidth - 128, 64, 78, 90);
+    outMeter.setBounds (kWidth - 50, 66, 34, 86);
 
-    auto centre = juce::Rectangle<int> (112, 60, kWidth - 224, kHeight - 68);
-    auto row = centre.removeFromTop (26);
-    for (auto* t : tabs) t->setBounds (row.removeFromLeft (t == tabs.getLast() ? 130 : 100).reduced (1, 0));
-    centre.removeFromTop (6);
+    auto nav = juce::Rectangle<int> (392, 88, kWidth - 704, 40);
+    const int tabWidth = nav.getWidth() / std::max (1, tabs.size());
+    for (auto* t : tabs) t->setBounds (nav.removeFromLeft (tabWidth).reduced (3, 0));
+
+    auto centre = juce::Rectangle<int> (8, 166, kWidth - 16, kHeight - 174);
+    const auto whole = centre;
+    if (page >= 4)
+    {
+        auto row = centre.removeFromTop (24);
+        for (auto* t : subTabs) t->setBounds (row.removeFromLeft (140).reduced (2, 0));
+        centre.removeFromTop (6);
+    }
     for (auto* pg : pages) pg->setBounds (centre);
-    browser.setBounds (centre);
+    browser.setBounds (whole);
 }
 
 PluginEditor::PluginEditor (PluginProcessor& p) : juce::AudioProcessorEditor (p), main (p)

@@ -8,6 +8,7 @@ struct ImpulseResponse
 {
     std::vector<float> left, right;   // right may be empty (mono IR)
     double sampleRate = 48000;
+    bool userSupplied = false;         // virtual mics are not applied to the user's own IRs
 };
 
 inline constexpr int kNumFactoryIrs = 6;

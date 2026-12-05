@@ -1,6 +1,7 @@
 #pragma once
 #include "../Convolution/Convolver.h"
 #include "ImpulseResponse.h"
+#include "Microphone.h"
 #include <atomic>
 #include <memory>
 
@@ -10,8 +11,11 @@ struct CabSlotSettings
 {
     int factoryIr = 0;
     float levelDb = 0;
-    float micTone = 0.5f;      // 0 = off-axis / dark, 1 = on-axis / bright
-    float micDistance = 0.2f;  // 0 = close (proximity boost), 1 = far
+    int mic = 0;
+    float position = 0.3f;     // 0 = centre of the cone, 1 = edge
+    float distance = 0.2f;     // 0 = close, 1 = far
+    float pan = 0;             // -1..1, stereo only
+    bool invert = false;
 };
 
 struct CabSettings
@@ -30,7 +34,8 @@ public:
     struct Kernel
     {
         Convolver l, r;
-        Kernel (const std::vector<float>& a, const std::vector<float>& b) : l (a), r (b) {}
+        bool user;
+        Kernel (const std::vector<float>& a, const std::vector<float>& b, bool isUser) : l (a), r (b), user (isUser) {}
     };
 
     void prepare (double sampleRate)
@@ -40,8 +45,8 @@ public:
         for (auto& s : slot)
         {
             s.live.reset(); s.old.reset(); delete s.pending.exchange (nullptr); delete s.retired.exchange (nullptr);
-            for (auto& f : s.mic) f.reset();
-            for (auto& f : s.prox) f.reset();
+            for (auto& m : s.mics) m.prepare (fs);
+            for (auto* g : { &s.gainL, &s.gainR }) { g->reset (fs, 20); g->snap (1.0f); }
             s.fade = 0;
         }
         for (auto& f : lowCut) f.reset();
@@ -57,7 +62,7 @@ public:
     /** Message / loader thread. The IR must already be at the processing sample rate. */
     void load (int slotIndex, const ImpulseResponse& ir)
     {
-        auto k = std::make_unique<Kernel> (ir.left, ir.right.empty() ? ir.left : ir.right);
+        auto k = std::make_unique<Kernel> (ir.left, ir.right.empty() ? ir.left : ir.right, ir.userSupplied);
         collectGarbage();
         delete slot[(size_t) slotIndex].pending.exchange (k.release());
     }
@@ -74,8 +79,11 @@ public:
         for (int i = 0; i < 2; ++i)
         {
             const auto& c = st.slot[(size_t) i];
-            for (auto& f : slot[(size_t) i].mic)  f.set (FilterType::HighShelf, 2500.0, 0.6, (c.micTone - 0.5) * 12.0, fs);
-            for (auto& f : slot[(size_t) i].prox) f.set (FilterType::LowShelf, 160.0, 0.7, (0.2 - c.micDistance) * 7.5, fs);
+            auto& s = slot[(size_t) i];
+            for (auto& m : s.mics) m.set (c.mic, c.position, c.distance);
+            const float sign = c.invert ? -1.0f : 1.0f;
+            s.gainL.set (sign * std::min (1.0f, 1.0f - c.pan));
+            s.gainR.set (sign * std::min (1.0f, 1.0f + c.pan));
         }
         for (auto& f : lowCut)  f.set (FilterType::HighPass, st.lowCutHz, 0.707, 0, fs);
         for (auto& f : highCut) f.set (FilterType::LowPass, st.highCutHz, 0.707, 0, fs);
@@ -105,10 +113,18 @@ public:
         {
             const float b = blend.next(), ga = levelA.next(), gb = levelB.next(), w = wet.next();
             const float out = dbToGain (st.outputDb);
+            std::array<std::array<float, kMaxChannels>, 2> side;
+            for (int k = 0; k < 2; ++k)
+            {
+                auto& s = slot[(size_t) k];
+                const float gl = s.gainL.next(), gr = s.gainR.next();
+                // pan only means something in stereo; polarity always applies
+                side[(size_t) k] = { numCh == 2 ? gl : (gl < 0 || gr < 0 ? -1.0f : 1.0f), gr };
+            }
             for (int c = 0; c < numCh; ++c)
             {
                 const float x = ch[c][i];
-                float y = (1.0f - b) * ga * run (slot[0], c, x) + b * gb * run (slot[1], c, x);
+                float y = (1.0f - b) * ga * side[0][(size_t) c] * run (slot[0], c, x) + b * gb * side[1][(size_t) c] * run (slot[1], c, x);
                 y = highCut[(size_t) c].process (lowCut[(size_t) c].process (y)) * out;
                 ch[c][i] = x + w * (y - x);
             }
@@ -121,7 +137,8 @@ private:
     {
         std::unique_ptr<Kernel> live, old;
         std::atomic<Kernel*> pending { nullptr }, retired { nullptr };
-        std::array<Biquad, kMaxChannels> mic, prox;
+        std::array<VirtualMic, kMaxChannels> mics;
+        Smoothed gainL, gainR;
         int fade = 0;
     };
 
@@ -134,7 +151,7 @@ private:
             const float prev = (c == 0 ? s.old->l : s.old->r).process (x);
             y += ((float) s.fade / (float) fadeLen) * (prev - y);
         }
-        return s.prox[(size_t) c].process (s.mic[(size_t) c].process (y));
+        return s.live->user ? y : s.mics[(size_t) c].process (y);
     }
 
     CabSettings st;

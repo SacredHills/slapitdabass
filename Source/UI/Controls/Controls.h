@@ -23,7 +23,9 @@ inline juce::String tooltipFor (const ParamSpec& s)
         { "fizz_amount", "Dynamically tames harsh distortion highs while letting attacks through." },
         { "amp_low", "Sends the low band through the amp and cabinet too." }, { "parallel_di", "Blends the unprocessed DI back in, time-aligned." },
         { "mix_ready", "Fixed EQ that makes room in a dense mix. It does not replace mixing." },
-        { "width", "Widens only content above Mono Below. 100% = unchanged." } };
+        { "width", "Widens only content above Mono Below. 100% = unchanged." },
+        { "cab_a_pan", "Pans mic A (stereo only)." }, { "cab_b_pan", "Pans mic B (stereo only)." } };
+    if (id.endsWith ("_slope") && id.startsWith ("eq")) return "Steepness of a high-pass or low-pass band.";
     for (const auto& [key, text] : tips) if (id == key) return text;
     return juce::String (s.name) + (s.unit.empty() ? "" : " (" + juce::String (s.unit) + ")") + ". Double-click to reset, right-click to type a value.";
 }
@@ -108,5 +110,67 @@ public:
 private:
     juce::Label label;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> attachment;
+};
+/** A compact drag-to-change value field, for settings that do not need a knob. */
+class NumberBox final : public juce::Component
+{
+public:
+    NumberBox (juce::AudioProcessorValueTreeState& state, const juce::String& id, const juce::String& caption)
+    {
+        const auto* spec = findSpec (id);
+        jassert (spec != nullptr);
+        setComponentID (id);
+        slider.setSliderStyle (juce::Slider::LinearBar);
+        slider.setColour (juce::Slider::trackColourId, colour::panelEdge);
+        addAndMakeVisible (slider);
+        label.setText (caption, juce::dontSendNotification);
+        label.setFont (font (11.5f));
+        label.setJustificationType (juce::Justification::centredRight);
+        label.setColour (juce::Label::textColourId, colour::dim);
+        addAndMakeVisible (label);
+        attachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (state, id, slider);
+        slider.setDoubleClickReturnValue (true, spec->def);
+        slider.setTooltip (tooltipFor (*spec));
+    }
+    void resized() override
+    {
+        auto r = getLocalBounds();
+        label.setBounds (r.removeFromLeft (getWidth() * 2 / 5));
+        slider.setBounds (r);
+    }
+    juce::Slider slider;
+private:
+    juce::Label label;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> attachment;
+};
+
+/** A choice parameter shown as a row of buttons. */
+class ChoiceButtons final : public juce::Component
+{
+public:
+    ChoiceButtons (juce::AudioProcessorValueTreeState& state, const juce::String& id)
+        : attachment (*state.getParameter (id), [this] (float v) { show (juce::roundToInt (v)); })
+    {
+        const auto* spec = findSpec (id);
+        jassert (spec != nullptr);
+        setComponentID (id);
+        for (int i = 0; i < (int) spec->choices.size(); ++i)
+        {
+            auto* b = buttons.add (new juce::TextButton (spec->choices[(size_t) i]));
+            b->onClick = [this, i] { attachment.setValueAsCompleteGesture ((float) i); };
+            addAndMakeVisible (b);
+        }
+        attachment.sendInitialUpdate();
+    }
+    void resized() override
+    {
+        auto r = getLocalBounds();
+        for (int i = 0; i < buttons.size(); ++i)
+            buttons[i]->setBounds (r.removeFromLeft (r.getWidth() / (buttons.size() - i)).reduced (3, 0));
+    }
+private:
+    void show (int index) { for (int i = 0; i < buttons.size(); ++i) buttons[i]->setToggleState (i == index, juce::dontSendNotification); }
+    juce::OwnedArray<juce::TextButton> buttons;
+    juce::ParameterAttachment attachment;
 };
 } // namespace sidb::ui

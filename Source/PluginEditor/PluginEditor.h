@@ -8,7 +8,7 @@ namespace sidb
 class MainView final : public juce::Component, private juce::Timer
 {
 public:
-    static constexpr int kWidth = 1180, kHeight = 760;
+    static constexpr int kWidth = 1180, kHeight = 820;
     explicit MainView (PluginProcessor&);
     ~MainView() override;
     void paint (juce::Graphics&) override;
@@ -34,7 +34,7 @@ private:
     ui::LevelMeter inMeter, outMeter;
     juce::Label gateLight;
 
-    juce::OwnedArray<juce::TextButton> tabs;
+    juce::OwnedArray<juce::TextButton> tabs, subTabs;
     juce::OwnedArray<ui::Page> pages;
     ui::PresetBrowser browser;
     int page = 0;

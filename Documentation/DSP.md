@@ -60,4 +60,8 @@ These are circuit-*inspired* models. None is validated against measurements of h
 - Filter coefficients update every 64 samples; very fast automation of EQ or crossover may be audible.
 - Long (up to 0.5 s) IRs compute their FFT tail every 128 samples, a bursty load at tiny host buffers.
 - Factory cabinets are synthesised filter responses, not measurements of speakers.
+- The virtual microphones (`Cabinet/Microphone.h`) are designed filters: a voicing per mic type, darkening
+  towards the cone edge, proximity boost when close and one floor reflection. They are not measured and are
+  bypassed for user IRs.
+- EQ pass filters above 12 dB/oct are cascaded Butterworth sections; Q scales the most resonant section.
 - The transpose algorithm is a simple time-domain shifter.

@@ -10,7 +10,8 @@ a stated gap. **Not done / not verified** = do not claim it.
 | Ten distortion models, per band, oversampling | Done | Distinct harmonics and aliasing measured; not judged by ear |
 | Four amplifier models | Done | Different topologies; not judged by ear |
 | Low-end engine, compressors, gate, transient shaper, limiter | Done | |
-| 8-band EQ with dynamic mode | Done | Dynamic attack/release are fixed |
+| 8-band EQ with dynamic mode and pass-filter slopes | Done | Dynamic attack/release are fixed |
+| Virtual cab microphones | Partial | Filter-based approximations; not measured, not checked by ear |
 | Cabinet: dual convolution, WAV import, resampling, missing-IR handling | Done | |
 | Factory IR library | Partial | Six synthetic responses generated in code; no measured cabinets |
 | Pitch transpose | Partial | Basic quality; needs a better algorithm for "high quality" |

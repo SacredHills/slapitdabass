@@ -285,7 +285,7 @@ TEST_CASE (dynamic_eq_reacts_to_level)
     {
         Equalizer eq; eq.prepare (48000);
         std::array<EqBandSettings, kEqBands> s;
-        s[3] = { true, 0, 500, 0, 1, true, -30, -9 };
+        s[3] = { true, 0, 500, 0, 1, true, 0, -30, -9 };
         eq.set (false, s);
         auto x = sine (500, 48000, 48000, amp);
         for (size_t pos = 0; pos < x.size(); pos += 64) { float* ch[1] = { x.data() + pos }; eq.process (ch, 1, 64); }
@@ -293,6 +293,66 @@ TEST_CASE (dynamic_eq_reacts_to_level)
     };
     CHECK (std::abs (gainAt (0.01)) < 0.2, "quiet %.2f", gainAt (0.01));
     CHECK (gainAt (0.5) < -8.0, "loud %.2f", gainAt (0.5));
+}
+
+TEST_CASE (eq_pass_filter_slopes)
+{
+    for (int slope = 0; slope < 4; ++slope)
+        for (auto type : { FilterType::HighPass, FilterType::LowPass })
+        {
+            auto level = [&] (double f)
+            {
+                Equalizer eq; eq.prepare (48000);
+                std::array<EqBandSettings, kEqBands> s;
+                s[0] = { true, (int) type, 500, 0, 0.9f, false, slope, -24, 0 };
+                eq.set (false, s);
+                auto x = sine (f, 48000, 48000, 0.5);
+                for (size_t pos = 0; pos < x.size(); pos += 64) { float* ch[1] = { x.data() + pos }; eq.process (ch, 1, 64); }
+                return db (toneAmplitude (x, f, 48000, 24000) / 0.5);
+            };
+            const bool hp = type == FilterType::HighPass;
+            const double per = hp ? level (125) - level (62.5) : level (2000) - level (4000);
+            const double want = 12.0 * (slope + 1);
+            CHECK (std::abs (per - want) < (hp ? 2.0 : 4.5), "slope %d %s measured %.1f dB/oct", slope, hp ? "HP" : "LP", per);
+            CHECK (std::abs (level (hp ? 5000 : 50)) < 0.3, "passband must stay flat");
+        }
+}
+
+TEST_CASE (virtual_mics_behave_like_mics)
+{
+    auto gain = [] (int mic, float pos, float dist, double f)
+    {
+        VirtualMic m; m.prepare (48000); m.set (mic, pos, dist);
+        std::vector<float> y;
+        for (float x : sine (f, 48000, 48000, 0.25)) y.push_back (m.process (x));
+        return db (toneAmplitude (y, f, 48000, 24000) / 0.25);
+    };
+    for (int m = 0; m < kNumMics; ++m)
+    {
+        CHECK (gain (m, 0, 0.2f, 5000) - gain (m, 1, 0.2f, 5000) > 6.0, "%s: edge must be darker than centre", micName (m));
+        CHECK (gain (m, 0.3f, 0, 100) - gain (m, 0.3f, 1, 100) > 4.0, "%s: close must have more bass", micName (m));
+        for (int o = m + 1; o < kNumMics; ++o)
+        {
+            double d = 0;
+            for (double f : { 60.0, 150.0, 1500.0, 4000.0, 9000.0 }) d += std::abs (gain (m, 0.3f, 0.2f, f) - gain (o, 0.3f, 0.2f, f));
+            CHECK (d > 3.0, "mics %d and %d sound the same", m, o);
+        }
+    }
+}
+
+TEST_CASE (cab_pan_and_polarity)
+{
+    auto render = [] (float pan, float phaseB)
+    {
+        EngineParams p;
+        p.cabB = p.cabA; p.cabBlend = 0.5f; p.cabB.phase = phaseB; p.cabA.pan = p.cabB.pan = pan; p.low.mute = 1;
+        Rig r (48000, p);
+        return r.run (synthBass (48000, 0.5, 82.4, 0.25, false, 0.9));
+    };
+    const auto left = render (-1, 0), same = render (0, 0), cancelled = render (0, 1);
+    // content below Mono Below stays centred by design, so the far side is quiet rather than silent
+    CHECK (rms (left[1], 4800) < 0.15 * rms (left[0], 4800) && rms (left[0], 4800) > 0.01, "hard left: L %.4f R %.4f", rms (left[0], 4800), rms (left[1], 4800));
+    CHECK (rms (cancelled[0], 4800) < rms (same[0], 4800) * 0.02, "identical mics with one inverted must cancel");
 }
 
 TEST_CASE (convolver_matches_direct_convolution)
@@ -376,6 +436,8 @@ TEST_CASE (every_parameter_changes_the_output)
             for (auto& e : p.eq) { e.dynamic = 1; e.type = 0; }
         if (id.rfind ("eq", 0) == 0 && (id.find ("_gain") != std::string::npos || id.find ("_dyn") != std::string::npos))
             for (auto& e : p.eq) e.type = 0;       // high/low pass have no gain by definition
+        if (id.find ("_slope") != std::string::npos && id.rfind ("eq", 0) == 0)
+            for (auto& e : p.eq) e.type = (float) FilterType::HighPass;
         return p;
     };
     auto input = synthBass (48000, 1.6, 55, 0.3, false, 0.9);

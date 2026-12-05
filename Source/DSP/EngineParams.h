@@ -20,10 +20,10 @@ struct BandParams
 
 struct EqParams
 {
-    float on = 0, type = 0, freq = 1000, gain = 0, q = 0.9f, dynamic = 0, threshold = -24, range = -6;
+    float on = 0, type = 0, freq = 1000, gain = 0, q = 0.9f, dynamic = 0, threshold = -24, range = -6, slope = 0;
 };
 
-struct CabSlotParams { float ir = 0, level = 0, tone = 0.5f, distance = 0.2f; };
+struct CabSlotParams { float ir = 0, level = 0, mic = 0, position = 0.3f, distance = 0.2f, pan = 0, phase = 0; };
 
 struct EngineParams
 {
@@ -47,7 +47,7 @@ struct EngineParams
           ampPresence = 0.5f, ampMaster = 0.5f, ampCharacter = 0.5f, ampIncludeLow = 0;
     // cabinet
     float cabOn = 1, cabBlend = 0, cabLowCut = 30, cabHighCut = 10000, cabOutput = 0;
-    CabSlotParams cabA, cabB { 1, 0, 0.5f, 0.2f };
+    CabSlotParams cabA, cabB { 1, 0, 3, 0.3f, 0.2f, 0, 0 };
     // eq
     float eqBypass = 0;
     std::array<EqParams, kEqBands> eq;

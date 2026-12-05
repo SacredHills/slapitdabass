@@ -1,5 +1,6 @@
 #pragma once
 #include "../Components/Meters.h"
+#include "../Displays/CabStage.h"
 #include "../Displays/SpectrumDisplay.h"
 
 namespace sidb::ui
@@ -26,6 +27,10 @@ public:
         for (auto* k : toggles) addAndMakeVisible (k);
     }
     void paint (juce::Graphics& g) override { drawPanel (g, getLocalBounds(), title, tint); }
+    void setControlEnabled (const juce::String& id, bool enabled)
+    {
+        for (auto* c : getChildren()) if (c->getComponentID() == id) c->setEnabled (enabled);
+    }
     void resized() override
     {
         auto r = getLocalBounds().reduced (8);
@@ -77,41 +82,138 @@ protected:
     juce::OwnedArray<Section> sections;
 };
 
-class MainPage final : public Page
+/** One of the three big modules on the main screen. */
+class BandModule final : public juce::Component
 {
 public:
-    explicit MainPage (PluginProcessor& p) : spectrum (p)
+    BandModule (PluginProcessor& p, juce::String t, juce::Colour c, const juce::String& band, bool compression)
+        : title (std::move (t)), tint (c),
+          power (p.apvts, band + (compression ? "_comp_on" : "_dist_on"), "ON"),
+          solo (p.apvts, band + "_solo", "SOLO"), mute (p.apvts, band + "_mute", "MUTE"),
+          big (p.apvts, band + (compression ? "_comp_thresh" : "_drive"), compression ? "COMPRESS (threshold)" : "DRIVE", c),
+          second (p.apvts, band + (compression ? "_drive" : "_tone"), compression ? "SATURATE" : "TONE", c),
+          level (p.apvts, band + "_level", "LEVEL", c)
     {
-        addAndMakeVisible (spectrum);
-        section (p, "Crossover", { "band_mode:Mode", "xover_slope:Slope", "xover_low:Low/Mid", "xover_high:Mid/High" }, colour::accent, 2);
-        section (p, "Low", { "low_model:Saturation", "low_solo:Solo", "low_mute:Mute", "low_drive:Drive", "low_blend:Blend", "low_comp_thresh:Comp", "low_level:Level" }, colour::low, 4);
-        section (p, "Mid", { "mid_model:Model", "mid_solo:Solo", "mid_mute:Mute", "mid_drive:Drive", "mid_tone:Tone", "mid_blend:Blend", "mid_level:Level" }, colour::mid, 4);
-        section (p, "High", { "high_model:Model", "high_solo:Solo", "high_mute:Mute", "high_drive:Drive", "high_tone:Tone", "high_blend:Blend", "high_level:Level" }, colour::high, 4);
-        section (p, "Amplifier", { "amp_model:Model", "amp_on:Amp On", "amp_gain:Gain", "amp_bass:Bass", "amp_mid:Mid", "amp_treble:Treble",
-                                   "amp_presence:Presence", "amp_master:Master", "amp_character:Character" });
-        section (p, "Cabinet", { "cab_a_ir:Cab A", "cab_b_ir:Cab B", "cab_on:Cab On", "cab_blend:Blend", "cab_a_level:Level A", "cab_b_level:Level B", "cab_output:Level" }, colour::accent, 4);
+        if (! compression) model = std::make_unique<Choice> (p.apvts, band + "_model", "");
+        for (auto* k : std::initializer_list<juce::Component*> { &power, &solo, &mute, &big, &second, &level }) addAndMakeVisible (k);
+        if (model != nullptr) addAndMakeVisible (*model);
+    }
+    void paint (juce::Graphics& g) override
+    {
+        drawPanel (g, getLocalBounds(), {});
+        g.setColour (tint);
+        g.fillRect (0, 0, getWidth(), 3);
+        g.setFont (font (16.0f, true));
+        g.setColour (colour::text);
+        g.drawText (title, 0, 12, getWidth(), 22, juce::Justification::centred);
+    }
+    void resized() override
+    {
+        auto r = getLocalBounds().reduced (16);
+        r.removeFromTop (28);
+        auto row = r.removeFromTop (26);
+        power.setBounds (row.removeFromLeft (52));
+        mute.setBounds (row.removeFromRight (58));
+        row.removeFromRight (6);
+        solo.setBounds (row.removeFromRight (58));
+        if (model != nullptr) model->setBounds (r.removeFromTop (34).withTrimmedTop (8)); else r.removeFromTop (34);
+        auto bottom = r.removeFromBottom (118);
+        big.setBounds (r.withSizeKeepingCentre (std::min (220, r.getWidth()), r.getHeight() - 8));
+        second.setBounds (bottom.removeFromLeft (bottom.getWidth() / 2).withSizeKeepingCentre (110, 114));
+        level.setBounds (bottom.withSizeKeepingCentre (110, 114));
+    }
+private:
+    juce::String title;
+    juce::Colour tint;
+    Toggle power, solo, mute;
+    Knob big, second, level;
+    std::unique_ptr<Choice> model;
+};
+
+class TonePage final : public Page
+{
+public:
+    explicit TonePage (PluginProcessor& p)
+        : spectrum (p), mode (p.apvts, "band_mode", ""), slope (p.apvts, "xover_slope", ""),
+          lowX (p.apvts, "xover_low", "Low / Mid"), highX (p.apvts, "xover_high", "Mid / High"),
+          low (p, "LOW COMPRESSION", colour::low, "low", true), mid (p, "MID DISTORTION", colour::mid, "mid", false),
+          high (p, "HIGH DISTORTION", colour::high, "high", false)
+    {
+        for (auto* c : std::initializer_list<juce::Component*> { &spectrum, &mode, &slope, &lowX, &highX, &low, &mid, &high }) addAndMakeVisible (c);
     }
     void refresh() override { spectrum.refresh(); }
     void resized() override
     {
         auto r = getLocalBounds();
-        auto top = r.removeFromTop (216);
-        sections[0]->setBounds (top.removeFromRight (150));
-        top.removeFromRight (6);
-        spectrum.setBounds (top);
+        spectrum.setBounds (r.removeFromTop (150));
         r.removeFromTop (6);
-        auto bands = r.removeFromTop (236);
-        const int w = (bands.getWidth() - 12) / 3;
-        sections[1]->setBounds (bands.removeFromLeft (w)); bands.removeFromLeft (6);
-        sections[2]->setBounds (bands.removeFromLeft (w)); bands.removeFromLeft (6);
-        sections[3]->setBounds (bands);
-        r.removeFromTop (6);
-        sections[4]->setBounds (r.removeFromLeft (r.getWidth() * 3 / 5));
-        r.removeFromLeft (6);
-        sections[5]->setBounds (r);
+        auto row = r.removeFromTop (24);
+        mode.setBounds (row.removeFromLeft (130));
+        row.removeFromLeft (8);
+        slope.setBounds (row.removeFromLeft (130));
+        highX.setBounds (row.removeFromRight (220));
+        row.removeFromRight (8);
+        lowX.setBounds (row.removeFromRight (220));
+        r.removeFromTop (8);
+        const int w = (r.getWidth() - 16) / 3;
+        low.setBounds (r.removeFromLeft (w)); r.removeFromLeft (8);
+        mid.setBounds (r.removeFromLeft (w)); r.removeFromLeft (8);
+        high.setBounds (r);
     }
 private:
     CrossoverDisplay spectrum;
+    Choice mode, slope;
+    NumberBox lowX, highX;
+    BandModule low, mid, high;
+};
+
+class AmpPage final : public Page
+{
+public:
+    explicit AmpPage (PluginProcessor& p)
+        : model (p.apvts, "amp_model"), power (p.apvts, "amp_on", "AMP ON"), includeLow (p.apvts, "amp_low", "LOW BAND THROUGH AMP")
+    {
+        const std::pair<const char*, const char*> ids[] = { { "amp_gain", "GAIN" }, { "amp_bass", "BASS" }, { "amp_mid", "MID" }, { "amp_treble", "TREBLE" },
+                                                            { "amp_presence", "PRESENCE" }, { "amp_character", "CHARACTER" }, { "amp_master", "MASTER" } };
+        for (const auto& [id, name] : ids) addAndMakeVisible (knobs.add (new Knob (p.apvts, id, name)));
+        for (auto* c : std::initializer_list<juce::Component*> { &model, &power, &includeLow }) addAndMakeVisible (c);
+    }
+    void paint (juce::Graphics& g) override
+    {
+        // a plain original faceplate
+        const auto face = getLocalBounds().withSizeKeepingCentre (getWidth(), 300).toFloat();
+        g.setColour (colour::panel);
+        g.fillRoundedRectangle (face, 8.0f);
+        g.setColour (colour::panelEdge);
+        g.drawRoundedRectangle (face.reduced (0.5f), 8.0f, 1.5f);
+        g.setColour (colour::accent);
+        g.fillRect (face.getX() + 24, face.getY() + 76, face.getWidth() - 48, 2.0f);
+        g.setColour (colour::text);
+        g.setFont (font (24.0f, true));
+        g.drawText (ampModelNames()[(size_t) juce::jlimit (0, 3, current)], face.withHeight (76), juce::Justification::centred);
+    }
+    void refresh() override
+    {
+        const int now = juce::roundToInt (parameterValue());
+        if (now != current) { current = now; repaint(); }
+    }
+    void resized() override
+    {
+        auto face = getLocalBounds().withSizeKeepingCentre (getWidth(), 300);
+        model.setBounds (face.getX(), face.getY() - 52, face.getWidth(), 36);
+        auto row = face.reduced (20).withTrimmedTop (84).removeFromTop (130);
+        const int w = row.getWidth() / knobs.size();
+        for (auto* k : knobs) k->setBounds (row.removeFromLeft (w));
+        auto buttons = face.reduced (24).removeFromBottom (30);
+        power.setBounds (buttons.removeFromLeft (120));
+        includeLow.setBounds (buttons.removeFromRight (220));
+    }
+    std::function<float()> parameterValue = [] { return 0.0f; };
+private:
+    ChoiceButtons model;
+    Toggle power, includeLow;
+    juce::OwnedArray<Knob> knobs;
+    int current = 0;
 };
 
 class BandsPage final : public Page
@@ -140,9 +242,9 @@ public:
         for (int i = 0; i < 3; ++i)
         {
             auto col = juce::Rectangle<int> (i * (w + 6), 0, w, getHeight());
-            sections[i * 3]->setBounds (col.removeFromTop (160)); col.removeFromTop (6);
-            sections[i * 3 + 1]->setBounds (col.removeFromTop (100)); col.removeFromTop (6);
-            sections[i * 3 + 2]->setBounds (col.removeFromTop (230)); col.removeFromTop (6);
+            sections[i * 3]->setBounds (col.removeFromTop (140)); col.removeFromTop (6);
+            sections[i * 3 + 1]->setBounds (col.removeFromTop (106)); col.removeFromTop (6);
+            sections[i * 3 + 2]->setBounds (col.removeFromTop (214)); col.removeFromTop (6);
             sections[9 + i]->setBounds (col);
         }
     }
@@ -183,83 +285,115 @@ private:
     ReductionMeter gate { "Gate" }, low { "Low" }, mid { "Mid" }, high { "High" }, comp { "Comp" }, lim { "Limit" };
 };
 
-class CabPage final : public Page
+/** One cabinet and its virtual microphone. */
+class MicColumn final : public juce::Component
 {
 public:
-    explicit CabPage (PluginProcessor& p) : proc (p), display (p)
+    MicColumn (PluginProcessor& p, int slotIndex)
+        : proc (p), slot (slotIndex), id (slotIndex == 0 ? "cab_a_" : "cab_b_"),
+          cabinet (p.apvts, id + "ir", "Cabinet"), mic (p.apvts, id + "mic", "Microphone"), phase (p.apvts, id + "phase", "PHASE"),
+          position (p.apvts, id + "pos", "Position", tint()), distance (p.apvts, id + "dist", "Distance", tint()),
+          level (p.apvts, id + "level", "Level", tint()), pan (p.apvts, id + "pan", "Pan", tint()), stage (p, slotIndex)
     {
-        const char* ids[2] = { "a", "b" };
-        for (int i = 0; i < 2; ++i)
-        {
-            const juce::String c = "cab_" + juce::String (ids[i]);
-            section (p, "Cabinet " + juce::String (ids[i]).toUpperCase(), { c + "_ir:Factory IR", c + "_level:Level", c + "_tone:Mic Position", c + "_dist:Mic Distance" },
-                     i == 0 ? colour::low : colour::mid);
-            load[i].setButtonText ("Load WAV IR...");
-            load[i].onClick = [this, i] { choose (i); };
-            clear[i].setButtonText ("Use factory IR");
-            clear[i].onClick = [this, i] { proc.setUserIr (i, {}); update(); };
-            addAndMakeVisible (load[i]); addAndMakeVisible (clear[i]); addAndMakeVisible (file[i]);
-        }
-        section (p, "Cabinet bus", { "cab_on:Cab On", "amp_low:Low Via Cab", "cab_blend:A/B Blend", "cab_lowcut:Low Cut", "cab_highcut:High Cut", "cab_output:Level" });
-        addAndMakeVisible (display);
+        for (auto* c : std::initializer_list<juce::Component*> { &cabinet, &mic, &phase, &position, &distance, &level, &pan, &stage, &load, &clear, &file })
+            addAndMakeVisible (c);
+        load.onClick = [this] { choose(); };
+        clear.onClick = [this] { proc.setUserIr (slot, {}); update(); };
+        file.setFont (font (11.5f));
         update();
     }
-    void refresh() override { if (++ticks % 8 == 0) update(); }
+    void update()
+    {
+        const auto f = proc.userIrFile (slot);
+        const bool user = f != juce::File() && ! proc.userIrMissing (slot);
+        file.setText (f == juce::File() ? "Factory cabinet"
+                      : proc.userIrMissing (slot) ? "MISSING: " + f.getFullPathName() + " (using factory)" : "Custom IR: " + f.getFileName(),
+                      juce::dontSendNotification);
+        file.setColour (juce::Label::textColourId, proc.userIrMissing (slot) ? colour::high : colour::dim);
+        for (auto* c : std::initializer_list<juce::Component*> { &mic, &position, &distance }) c->setEnabled (! user);
+        clear.setEnabled (f != juce::File());
+        stage.repaint();
+    }
     void resized() override
     {
         auto r = getLocalBounds();
-        auto top = r.removeFromTop (230);
-        const int w = (top.getWidth() - 6) / 2;
-        for (int i = 0; i < 2; ++i)
-        {
-            auto col = top.removeFromLeft (w); top.removeFromLeft (6);
-            auto buttons = col.removeFromBottom (28);
-            file[i].setBounds (col.removeFromBottom (22));
-            sections[i]->setBounds (col);
-            load[i].setBounds (buttons.removeFromLeft (buttons.getWidth() / 2).reduced (3));
-            clear[i].setBounds (buttons.reduced (3));
-        }
-        r.removeFromTop (6);
-        sections[2]->setBounds (r.removeFromTop (170));
-        r.removeFromTop (6);
-        display.setBounds (r);
+        auto top = r.removeFromTop (40);
+        cabinet.setBounds (top.removeFromLeft (top.getWidth() / 2).reduced (0, 0).withTrimmedRight (4));
+        mic.setBounds (top.withTrimmedLeft (4));
+        auto knobs = r.removeFromBottom (92);
+        auto files = r.removeFromBottom (30);
+        load.setBounds (files.removeFromLeft (110).reduced (0, 3));
+        clear.setBounds (files.removeFromLeft (110).reduced (6, 3));
+        file.setBounds (files);
+        r.removeFromTop (4);
+        stage.setBounds (r);
+        phase.setBounds (knobs.removeFromRight (76).withSizeKeepingCentre (70, 26));
+        const int w = knobs.getWidth() / 4;
+        for (auto* k : std::initializer_list<Knob*> { &position, &distance, &level, &pan }) k->setBounds (knobs.removeFromLeft (w));
     }
 private:
-    void update()
-    {
-        for (int i = 0; i < 2; ++i)
-        {
-            const auto f = proc.userIrFile (i);
-            file[i].setText (f == juce::File() ? "Factory impulse response"
-                             : proc.userIrMissing (i) ? "MISSING: " + f.getFullPathName() + " (using factory IR)" : "User IR: " + f.getFileName(),
-                             juce::dontSendNotification);
-            file[i].setColour (juce::Label::textColourId, proc.userIrMissing (i) ? colour::high : colour::dim);
-        }
-        display.repaint();
-    }
-    void choose (int slot)
+    juce::Colour tint() const { return slot == 0 ? colour::low : colour::mid; }
+    void choose()
     {
         chooser = std::make_unique<juce::FileChooser> ("Load impulse response", proc.userIrFile (slot), "*.wav");
-        chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles, [this, slot] (const juce::FileChooser& fc)
+        chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles, [this] (const juce::FileChooser& fc)
         {
             if (! fc.getResult().existsAsFile()) return;
             const auto r = proc.setUserIr (slot, fc.getResult());
             update();
-            if (r.failed()) file[slot].setText (r.getErrorMessage(), juce::dontSendNotification);
+            if (r.failed()) file.setText (r.getErrorMessage(), juce::dontSendNotification);
         });
     }
     PluginProcessor& proc;
-    IrDisplay display;
-    juce::TextButton load[2], clear[2];
-    juce::Label file[2];
+    const int slot;
+    const juce::String id;
+    Choice cabinet, mic;
+    Toggle phase;
+    Knob position, distance, level, pan;
+    MicStage stage;
+    juce::TextButton load { "Load IR..." }, clear { "Factory" };
+    juce::Label file;
     std::unique_ptr<juce::FileChooser> chooser;
+};
+
+class CabPage final : public Page
+{
+public:
+    explicit CabPage (PluginProcessor& p) : a (p, 0), b (p, 1), response (p)
+    {
+        addAndMakeVisible (a);
+        addAndMakeVisible (b);
+        section (p, "Mix", { "cab_on:Cab On", "amp_low:Low Via Cab", "cab_blend:A / B", "cab_lowcut:Low Cut", "cab_highcut:High Cut", "cab_output:Level" });
+        addAndMakeVisible (response);
+    }
+    void refresh() override
+    {
+        ++ticks;
+        if (ticks % 3 == 0) { a.update(); b.update(); }
+        if (ticks % 8 == 0) response.repaint();
+    }
+    void resized() override
+    {
+        auto r = getLocalBounds();
+        auto bottom = r.removeFromBottom (160);
+        const int w = (r.getWidth() - 12) / 2;
+        a.setBounds (r.removeFromLeft (w));
+        b.setBounds (r.removeFromRight (w));
+        bottom.removeFromTop (8);
+        sections[0]->setBounds (bottom.removeFromLeft (w));
+        bottom.removeFromLeft (12);
+        response.setBounds (bottom);
+    }
+private:
+    MicColumn a, b;
+    IrDisplay response;
     int ticks = 0;
 };
 
 class EqPage final : public Page
 {
 public:
-    explicit EqPage (PluginProcessor& p) : display (p), bypass (p.apvts, "eq_bypass", "Bypass EQ")
+    explicit EqPage (PluginProcessor& p) : proc (p), display (p), bypass (p.apvts, "eq_bypass", "Bypass EQ")
     {
         addAndMakeVisible (display);
         addAndMakeVisible (bypass);
@@ -267,7 +401,7 @@ public:
         for (int i = 0; i < kEqBands; ++i)
         {
             const juce::String e = "eq" + juce::String (i + 1) + "_";
-            auto& s = section (p, "Band " + juce::String (i + 1), { e + "type:Type", e + "on:Band On", e + "dyn:Dynamic", e + "freq:Freq", e + "gain:Gain",
+            auto& s = section (p, "Band " + juce::String (i + 1), { e + "type:Type", e + "slope:Slope", e + "on:Band On", e + "dyn:Dynamic", e + "freq:Freq", e + "gain:Gain",
                                                                    e + "q:Q", e + "thresh:Dyn Thresh", e + "range:Dyn Range" }, colour::mid, 5);
             s.setVisible (i == 0);
             auto* b = tabs.add (new juce::TextButton (juce::String (i + 1)));
@@ -284,7 +418,20 @@ public:
         };
         select (0);
     }
-    void refresh() override { display.refresh(); }
+    void refresh() override
+    {
+        display.refresh();
+        // slope applies to pass filters; gain and dynamics to bell and shelves
+        for (int i = 0; i < kEqBands; ++i)
+        {
+            const juce::String e = "eq" + juce::String (i + 1) + "_";
+            const int type = juce::roundToInt (proc.apvts.getRawParameterValue (e + "type")->load());
+            const bool pass = type == (int) FilterType::HighPass || type == (int) FilterType::LowPass;
+            const bool hasGain = type <= (int) FilterType::HighShelf;
+            sections[i]->setControlEnabled (e + "slope", pass);
+            for (auto* n : { "gain", "dyn", "thresh", "range" }) sections[i]->setControlEnabled (e + n, hasGain);
+        }
+    }
     void resized() override
     {
         auto r = getLocalBounds();
@@ -304,6 +451,7 @@ private:
         for (int k = 0; k < sections.size(); ++k) sections[k]->setVisible (k == i);
         for (int k = 0; k < tabs.size(); ++k) tabs[k]->setToggleState (k == i, juce::dontSendNotification);
     }
+    PluginProcessor& proc;
     EqDisplay display;
     Toggle bypass;
     juce::TextButton reset { "Reset EQ" };

@@ -14,20 +14,36 @@ width -> output trim -> limiter.
 ## Quick start
 1. Set **Input** so your hardest notes peak around -12 to -6 dBFS.
 2. Load a preset (click its name in the top bar).
-3. On **MAIN**, drag the two crossover lines, then balance the Low, Mid and High **Level** knobs.
+3. On **TONE**, drag the two crossover lines, then balance the Low, Mid and High **Level** knobs.
 4. Turn on **Gate** and raise the threshold until noise disappears between notes.
 
 ## Controls
 Double-click a knob to reset it. Right-click to type a value. Hover for a tooltip.
 
-| Page | What is there |
+The top strip is always visible: input, gate, transpose, limiter ceiling and output.
+
+| Tab | What is there |
 |---|---|
-| Main | Spectrum (grey = input, orange = output), crossovers, band essentials, amp, cabinet |
-| Bands | Every per-band drive, EQ and compressor control, low-end engine, pick and fizz |
-| Dynamics | Gate, transient shaper, compressor, limiter, gain-reduction meters |
-| Cabinet | Dual cabinets, microphone-style tone and distance, WAV IR import, response preview |
-| EQ | Eight bands (bell, shelves, pass, notch); drag nodes, mouse wheel for Q; dynamic mode |
-| Tuner & tools | Chromatic tuner, oversampling, transpose, output-stage options |
+| Tone | Spectrum (grey = input, orange = output), crossovers, and one big module each for low compression, mid distortion and high distortion |
+| Amp | The four amp models and the amp controls |
+| Cab | Two cabinets with virtual microphones, WAV IR import, blend, cuts and response preview |
+| EQ | Eight bands (bell, shelves, pass, notch); drag nodes, mouse wheel for Q; slopes; dynamic mode |
+| Advanced > Bands | Every per-band drive, EQ and compressor control, low-end engine, pick and fizz |
+| Advanced > Dynamics | Gate, transient shaper, compressor, limiter, gain-reduction meters |
+| Advanced > Output and tuner | Chromatic tuner, oversampling, transpose, output-stage options |
+
+### Cab microphones
+Each cabinet has its own virtual mic. Drag the mic in the picture: sideways moves it from the cone centre
+(brighter) to the edge (darker), downwards moves it further away (less low-end proximity boost). Double-click
+resets it. Each side also has a mic type (Dynamic Punch, Dynamic Warm, Dynamic Tight, Condenser, Ribbon Smooth,
+Ribbon Dark), level, pan (stereo only) and polarity (**Phase**). **A / B** blends the two.
+
+The mics and positions are filter-based approximations, not measurements of real microphones or speakers.
+They are switched off when you load your own IR, because that file already contains its mic placement.
+The response preview shows the cabinet only, without the mic filtering.
+
+### EQ slopes
+High-pass and low-pass bands can be 12, 24, 36 or 48 dB/oct. Slope does not apply to other band types.
 
 ### Distortion models
 Tube, Solid State, Asymmetric, Diode, Fuzz, Overdrive, Hard Clip, Soft Clip, Multistage, Modern Metal.
@@ -60,8 +76,8 @@ Search, favourites, rename, delete, import and export are in the browser. User p
 | macOS | `~/Library/Audio/Presets/SacredHills/SlapItDaBass` |
 | Linux | `~/.config/SacredHills/SlapItDaBass/Presets` |
 
-Presets remember the path of a custom IR. If the file is missing, a factory cabinet is used and the Cabinet
-page shows the missing path. Re-load the file to relink it.
+Presets remember the path of a custom IR. If the file is missing, a factory cabinet is used and the Cab
+tab shows the missing path. Re-load the file to relink it.
 
 Factory presets are level-matched on a synthetic test signal. They have not been tuned by ear with real basses,
 so treat them as starting points.

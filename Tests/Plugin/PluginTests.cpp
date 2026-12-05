@@ -175,6 +175,43 @@ static void collectIds (juce::Component& c, juce::StringArray& ids)
 }
 
 /** Every parameter must be reachable in the editor. Also writes screenshots of each page. */
+template <typename T>
+static void findAll (juce::Component& c, std::vector<T*>& out)
+{
+    if (auto* t = dynamic_cast<T*> (&c)) out.push_back (t);
+    for (auto* child : c.getChildren()) findAll (*child, out);
+}
+
+static juce::MouseEvent mouseAt (juce::Component& c, juce::Point<float> at)
+{
+    const auto now = juce::Time::getCurrentTime();
+    return { juce::Desktop::getInstance().getMainMouseSource(), at, juce::ModifierKeys::leftButtonModifier,
+             0.0f, 0.0f, 0.0f, 0.0f, 0.0f, &c, &c, now, at, now, 1, false };
+}
+
+static void testMicDrag (PluginProcessor& p, juce::Component& view)
+{
+    std::vector<sidb::ui::MicStage*> stages;
+    findAll (view, stages);
+    CHECK (stages.size() == 2, "two mic stages");
+    if (stages.size() != 2) return;
+    auto& stage = *stages[0];
+    auto drag = [&] (juce::Point<float> to)
+    {
+        stage.mouseDown (mouseAt (stage, to));
+        stage.mouseDrag (mouseAt (stage, to));
+        stage.mouseUp (mouseAt (stage, to));
+    };
+    const float otherPos = getParam (p, "cab_b_pos");
+    drag ({ (float) stage.getWidth(), (float) stage.getHeight() });
+    CHECK (getParam (p, "cab_a_pos") > 0.99f && getParam (p, "cab_a_dist") > 0.99f, "drag to the far corner");
+    drag ({ 112.0f + ((float) stage.getWidth() - 112.0f) * 0.5f, 0.0f });
+    CHECK (getParam (p, "cab_a_pos") < 0.01f && getParam (p, "cab_a_dist") < 0.01f, "drag to centre, close");
+    CHECK (std::abs (getParam (p, "cab_b_pos") - otherPos) < 1.0e-6f, "mic B must not move");
+    stage.mouseDoubleClick (mouseAt (stage, {}));
+    CHECK (std::abs (getParam (p, "cab_a_pos") - 0.3f) < 1.0e-3f && std::abs (getParam (p, "cab_a_dist") - 0.2f) < 1.0e-3f, "double-click reset");
+}
+
 static void testEditor (const juce::File& shots)
 {
     PluginProcessor p;
@@ -187,6 +224,13 @@ static void testEditor (const juce::File& shots)
     collectIds (view, ids);
     for (const auto& s : parameterSpecs()) CHECK (ids.contains (juce::String (s.id)), "no control for " + juce::String (s.id));
     render (p, 2, 512, 48000);
+    view.showPage (2);
+    testMicDrag (p, view);
+    // show a steep slope in the EQ screenshot
+    auto* slope = p.apvts.getParameter ("eq1_slope");
+    slope->setValueNotifyingHost (1.0f);
+    CHECK (std::abs (getParam (p, "eq1_slope") - 3.0f) < 1.0e-3f, "48 dB/oct selectable");
+    p.apvts.getParameter ("eq1_on")->setValueNotifyingHost (1.0f);
     shots.createDirectory();
     for (int i = 0; i <= view.numPages(); ++i)
     {

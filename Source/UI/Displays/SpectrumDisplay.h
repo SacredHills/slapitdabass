@@ -206,8 +206,10 @@ public:
                     const auto& e = p.eq[(size_t) i];
                     if (e.on < 0.5f) continue;
                     const float dyn = e.dynamic > 0.5f ? proc.engine().eqDynamicGain (i) : 0.0f;
-                    db += juce::Decibels::gainToDecibels (BiquadCoeffs::make ((FilterType) (int) e.type, e.freq, e.q, e.gain + dyn, fs)
-                                                              .magnitude (hzFor ((float) x), fs), -60.0);
+                    std::array<BiquadCoeffs, kMaxEqSections> parts;
+                    const int count = eqSections ((FilterType) (int) e.type, e.freq, e.q, e.gain + dyn, (int) e.slope, fs, parts);
+                    for (int k = 0; k < count; ++k)
+                        db += juce::Decibels::gainToDecibels (parts[(size_t) k].magnitude (hzFor ((float) x), fs), -90.0);
                 }
             if (x == 0) curve.startNewSubPath (0, yFor ((float) db)); else curve.lineTo ((float) x, yFor ((float) db));
         }

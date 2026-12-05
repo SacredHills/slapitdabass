@@ -174,15 +174,17 @@ void Engine::update (const EngineParams& p, int) noexcept
 
     CabSettings cs;
     cs.on = flag (p.cabOn); cs.blend = p.cabBlend; cs.lowCutHz = p.cabLowCut; cs.highCutHz = p.cabHighCut; cs.outputDb = p.cabOutput;
-    cs.slot[0] = { choice (p.cabA.ir), p.cabA.level, p.cabA.tone, p.cabA.distance };
-    cs.slot[1] = { choice (p.cabB.ir), p.cabB.level, p.cabB.tone, p.cabB.distance };
+    auto slot = [] (const CabSlotParams& c)
+    { return CabSlotSettings { choice (c.ir), c.level, choice (c.mic), c.position, c.distance, c.pan, flag (c.phase) }; };
+    cs.slot[0] = slot (p.cabA);
+    cs.slot[1] = slot (p.cabB);
     cab.set (cs);
 
     std::array<EqBandSettings, kEqBands> es;
     for (int i = 0; i < kEqBands; ++i)
     {
         const auto& e = p.eq[(size_t) i];
-        es[(size_t) i] = { flag (e.on), choice (e.type), e.freq, e.gain, e.q, flag (e.dynamic), e.threshold, e.range };
+        es[(size_t) i] = { flag (e.on), choice (e.type), e.freq, e.gain, e.q, flag (e.dynamic), choice (e.slope), e.threshold, e.range };
     }
     eq.set (flag (p.eqBypass), es);
 

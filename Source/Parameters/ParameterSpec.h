@@ -130,14 +130,22 @@ inline std::vector<ParamSpec> buildParameterSpecs()
     F ("cab_output", "Cab Output", -18, 18, "dB", R (cabOutput));
     std::vector<std::string> irs;
     for (int i = 0; i < kNumFactoryIrs; ++i) irs.push_back (factoryIrName (i));
+    std::vector<std::string> mics;
+    for (int i = 0; i < kNumMics; ++i) mics.push_back (micName (i));
     C ("cab_a_ir", "Cabinet A", irs, R (cabA.ir));
     F ("cab_a_level", "Cabinet A Level", -24, 12, "dB", R (cabA.level));
-    F ("cab_a_tone", "Cabinet A Mic Position", 0, 1, "", R (cabA.tone));
+    C ("cab_a_mic", "Cabinet A Mic", mics, R (cabA.mic));
+    F ("cab_a_pos", "Cabinet A Mic Position", 0, 1, "", R (cabA.position));
     F ("cab_a_dist", "Cabinet A Mic Distance", 0, 1, "", R (cabA.distance));
+    F ("cab_a_pan", "Cabinet A Pan", -1, 1, "", R (cabA.pan));
+    B ("cab_a_phase", "Cabinet A Phase Invert", R (cabA.phase));
     C ("cab_b_ir", "Cabinet B", irs, R (cabB.ir));
     F ("cab_b_level", "Cabinet B Level", -24, 12, "dB", R (cabB.level));
-    F ("cab_b_tone", "Cabinet B Mic Position", 0, 1, "", R (cabB.tone));
+    C ("cab_b_mic", "Cabinet B Mic", mics, R (cabB.mic));
+    F ("cab_b_pos", "Cabinet B Mic Position", 0, 1, "", R (cabB.position));
     F ("cab_b_dist", "Cabinet B Mic Distance", 0, 1, "", R (cabB.distance));
+    F ("cab_b_pan", "Cabinet B Pan", -1, 1, "", R (cabB.pan));
+    B ("cab_b_phase", "Cabinet B Phase Invert", R (cabB.phase));
 
     B ("eq_bypass", "EQ Bypass", R (eqBypass));
     for (int i = 0; i < kEqBands; ++i)
@@ -152,6 +160,7 @@ inline std::vector<ParamSpec> buildParameterSpecs()
         B (id + "dyn", n + "Dynamic", ER (dynamic));
         F (id + "thresh", n + "Dyn Threshold", -60, 0, "dB", ER (threshold));
         F (id + "range", n + "Dyn Range", -18, 18, "dB", ER (range));
+        C (id + "slope", n + "Slope", { "12 dB/oct", "24 dB/oct", "36 dB/oct", "48 dB/oct" }, ER (slope));
 #undef ER
     }
 
