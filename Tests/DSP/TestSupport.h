@@ -3,6 +3,8 @@
 #include "DSP/Convolution/Fft.h"
 #include "Parameters/ParameterSpec.h"
 #include <cstdio>
+#include <cstdlib>
+#include <memory>
 #include <functional>
 #include <random>
 

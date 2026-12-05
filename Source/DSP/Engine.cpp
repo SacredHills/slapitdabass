@@ -23,6 +23,7 @@ void Engine::prepare (double sampleRate, int)
     fadeLen = std::max (1, (int) (0.004 * fs));
     DistCalibration::get();                // build shared tables before the audio thread needs them
     TriodeTable::get();
+    AmpCalibration::get();
 
     gate.prepare (fs);
     for (auto& p : pitch) p.prepare (fs);
@@ -405,7 +406,10 @@ void Engine::processChunk (float* const* ch, int numCh, int n) noexcept
         for (int i = 0; i < n; ++i) clean[(size_t) i] = ampBypassDelay[k].process (distP[k][i]);
         float* up = ampOs[k].upsample (distP[k], n);
         if (flag (cur.ampOn) || wet[0] > 0.0f)
-            for (int i = 0; i < n * ampOs[k].factor(); ++i) up[i] = amp[k].process (up[i]);
+            {
+            const float level = AmpCalibration::get().gain (choice (cur.ampModel), cur.ampGain);
+            for (int i = 0; i < n * ampOs[k].factor(); ++i) up[i] = amp[k].process (up[i]) * level;
+        }
         ampOs[k].downsample (distP[k], n);
         for (int i = 0; i < n; ++i) distP[k][i] = clean[(size_t) i] + wet[(size_t) i] * (distP[k][i] - clean[(size_t) i]);
     }

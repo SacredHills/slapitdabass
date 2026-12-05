@@ -159,4 +159,41 @@ private:
     Adaa<HardShape> h1, h2;
     Adaa<RectShape> rect;
 };
+/** Loudness compensation per amp model and gain setting, measured once off the audio thread
+    with the same two-tone signal used for the distortion models. */
+class AmpCalibration
+{
+public:
+    static const AmpCalibration& get() { static const AmpCalibration c; return c; }
+    float gain (int model, float amount) const noexcept
+    {
+        const float p = std::clamp (amount, 0.0f, 1.0f) * (kPoints - 1);
+        const int i = std::min ((int) p, kPoints - 2);
+        const auto& row = g[(size_t) std::clamp (model, 0, 3)];
+        return row[(size_t) i] + (p - (float) i) * (row[(size_t) i + 1] - row[(size_t) i]);
+    }
+private:
+    static constexpr int kPoints = 5;
+    std::array<std::array<float, kPoints>, 4> g {};
+    AmpCalibration()
+    {
+        constexpr double fs = 96000.0;
+        constexpr int len = 24000, skip = 14400;
+        for (int m = 0; m < 4; ++m)
+            for (int p = 0; p < kPoints; ++p)
+            {
+                Amplifier a;
+                a.prepare (fs);
+                a.set ({ m, (float) p / (kPoints - 1), 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f });
+                double in2 = 0, out2 = 0;
+                for (int n = 0; n < len; ++n)
+                {
+                    const float x = (float) (0.13 * std::sin (2 * kPi * 110.0 * n / fs) + 0.06 * std::sin (2 * kPi * 660.0 * n / fs));
+                    const float y = a.process (x);
+                    if (n >= skip) { in2 += x * x; out2 += y * y; }
+                }
+                g[(size_t) m][(size_t) p] = (float) std::clamp (std::sqrt (in2 / std::max (out2, 1.0e-12)), 0.05, 8.0);
+            }
+    }
+};
 } // namespace sidb

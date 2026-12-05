@@ -1,3 +1,4 @@
+#include "Presets/FactoryPresets.h"
 #include "TestSupport.h"
 #include <chrono>
 #include <cstring>
@@ -511,6 +512,29 @@ TEST_CASE (report_cpu_and_latency)
         const double load = std::chrono::duration<double> (std::chrono::steady_clock::now() - t0).count() / 3.0;
         const int lat = r.engine->latencyFor (p);
         std::printf ("    %-12s  %5.1f %%                 %d samples (%.2f ms)\n", names[os], load * 100, lat, lat / 48.0);
+    }
+}
+
+TEST_CASE (factory_presets_are_valid_and_level_matched)
+{
+    auto phrase = synthBass (48000, 3, 41.2, 0.25, false, 0.8);
+    for (const auto& preset : factoryPresets())
+    {
+        for (const auto& [id, v] : preset.values)
+        {
+            const ParamSpec* spec = nullptr;
+            for (const auto& s : parameterSpecs()) if (s.id == id) spec = &s;
+            CHECK (spec != nullptr, "%s: unknown parameter %s", preset.name, id);
+            if (spec != nullptr) CHECK (v >= spec->min && v <= spec->max, "%s: %s=%.2f out of range", preset.name, id, v);
+        }
+        EngineParams p;
+        applyPreset (preset, p);
+        Rig r (48000, p);
+        const auto o = r.run (phrase);
+        const double level = db (rms (o[0], 12000)), peak = db (peakOf (o[0]));
+        std::printf ("    %-24s rms %6.1f dBFS  peak %6.1f dBFS\n", preset.name, level, peak);
+        CHECK (peak <= -0.25, "%s clips", preset.name);
+        CHECK (std::abs (level + 18.0) < 2.5, "%s level %.1f is not matched to -18", preset.name, level);
     }
 }
 

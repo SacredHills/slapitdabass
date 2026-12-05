@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Slap It Da Bass
+Comment=Modern multiband bass processor
+Exec=slapitdabass
+Icon=slapitdabass
+Categories=AudioVideo;Audio;
+Terminal=false
