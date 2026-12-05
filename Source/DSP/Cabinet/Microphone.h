@@ -39,7 +39,7 @@ public:
             { 55, 120,  2.0,  500, 1.0, -3.0, 3500, 1.1,  7.0, 12000 },   // dynamic punch
             { 40, 220,  5.0,  700, 0.9,  2.0, 2000, 0.8, -1.0,  6500 },   // dynamic warm
             {130, 200, -3.0,  900, 1.0, -4.0, 5000, 1.2,  8.0, 12500 },   // dynamic tight
-            { 25,  80,  1.0,  600, 0.7,  0.0, 7500, 0.6,  7.0, 19000 },   // condenser
+            { 25, 250,  2.0,  700, 0.7, -6.0, 6000, 0.6,  8.0, 19000 },   // condenser
             { 35, 300,  3.0, 1200, 0.7,  4.0, 3500, 0.8, -3.0,  6000 },   // ribbon smooth
             { 30, 200,  5.0,  500, 0.9,  3.0, 2800, 0.7, -8.0,  3500 } }; // ribbon dark
         const int index = std::clamp (mic, 0, kNumMics - 1);
@@ -51,7 +51,7 @@ public:
         if (original)
         {
             for (int i = 0; i < 4; ++i) filt[(size_t) i].set (FilterType::Bell, 1000.0, 0.7, 0.0, fs);
-            filt[4].set (FilterType::HighShelf, 2200.0, 0.6, -12.0 * (p - p0), fs);
+            filt[4].set (FilterType::HighShelf, 2200.0, 0.6, -16.0 * (p - p0), fs);
             filt[5].set (FilterType::Bell, 1000.0, 0.7, 0.0, fs);
         }
         else
