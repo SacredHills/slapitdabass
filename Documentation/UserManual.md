@@ -20,6 +20,8 @@ width -> output trim -> limiter.
 ## Controls
 Double-click a knob to reset it. Right-click to type a value. Hover for a tooltip.
 
+The low module has a **GR** meter showing how many dB the low-band compressor is taking off.
+
 The top strip is always visible: input, gate, transpose, limiter ceiling and output.
 
 | Tab | What is there |
@@ -37,6 +39,9 @@ Each cabinet has its own virtual mic, labelled **A** or **B**. The picture shows
 (left) to its edge (right). Drag the mic: right is darker (toward the edge), down is further away (less low-end
 proximity boost). Double-click resets it. Each side also has a mic type (Dynamic Punch, Dynamic Warm, Dynamic Tight, Condenser, Ribbon Smooth,
 Ribbon Dark), level, pan (stereo only) and polarity (**Phase**). **A / B** blends the two.
+
+The top right of each picture shows how much of the cab sound that mic provides. With **A / B** fully at one side the
+other mic is not heard.
 
 The mics and positions are filter-based approximations, not measurements of real microphones or speakers.
 They are switched off when you load your own IR, because that file already contains its mic placement.

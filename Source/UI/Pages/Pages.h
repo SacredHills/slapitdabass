@@ -88,6 +88,7 @@ class BandModule final : public juce::Component
 public:
     BandModule (PluginProcessor& p, juce::String t, juce::Colour c, const juce::String& band, bool compression)
         : title (std::move (t)), tint (c),
+          proc (p), bandId (band), compressing (compression),
           power (p.apvts, band + (compression ? "_comp_on" : "_dist_on"), "ON"),
           solo (p.apvts, band + "_solo", "SOLO"), mute (p.apvts, band + "_mute", "MUTE"),
           big (p.apvts, band + (compression ? "_comp_thresh" : "_drive"), compression ? "THRESHOLD" : "DRIVE", c),
@@ -97,6 +98,12 @@ public:
         if (! compression) model = std::make_unique<Choice> (p.apvts, band + "_model", "");
         for (auto* k : std::initializer_list<juce::Component*> { &power, &solo, &mute, &big, &second, &level }) addAndMakeVisible (k);
         if (model != nullptr) addAndMakeVisible (*model);
+        if (compression) addAndMakeVisible (meter);
+    }
+    void refresh()
+    {
+        if (compressing)
+            meter.push (proc.engine().meters.lowGr, proc.apvts.getRawParameterValue (bandId + "_comp_on")->load() > 0.5f);
     }
     void paint (juce::Graphics& g) override
     {
@@ -118,6 +125,7 @@ public:
         solo.setBounds (row.removeFromRight (48));
         if (model != nullptr) model->setBounds (row.reduced (10, 0));
         auto knobs = r.withSizeKeepingCentre (std::min (330, r.getWidth()), std::min (126, r.getHeight()));
+        if (compressing) meter.setBounds (knobs.removeFromLeft (38));
         const int side = knobs.getWidth() * 3 / 10;
         big.setBounds (knobs.removeFromLeft (knobs.getWidth() - 2 * side));
         second.setBounds (knobs.removeFromLeft (side).withTrimmedTop (14));
@@ -126,6 +134,10 @@ public:
 private:
     juce::String title;
     juce::Colour tint;
+    PluginProcessor& proc;
+    const juce::String bandId;
+    const bool compressing;
+    CompressionMeter meter;
     Toggle power, solo, mute;
     Knob big, second, level;
     std::unique_ptr<Choice> model;
@@ -142,7 +154,7 @@ public:
     {
         for (auto* c : std::initializer_list<juce::Component*> { &spectrum, &mode, &slope, &lowX, &highX, &low, &mid, &high }) addAndMakeVisible (c);
     }
-    void refresh() override { spectrum.refresh(); }
+    void refresh() override { spectrum.refresh(); low.refresh(); }
     void resized() override
     {
         auto r = getLocalBounds();

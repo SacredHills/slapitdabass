@@ -49,6 +49,20 @@ public:
         g.setColour (tint);
         g.drawText (juce::String ("MIC ") + letter() + "  -  " + micName (juce::roundToInt (value ("mic"))), 10, 6, getWidth() - 20, 18, juce::Justification::centredLeft);
 
+        // say so when this mic cannot be heard
+        {
+            const float blend = proc.apvts.getRawParameterValue ("cab_blend")->load();
+            const float share = slot == 0 ? 1.0f - blend : blend;
+            const bool cabOn = proc.apvts.getRawParameterValue ("cab_on")->load() > 0.5f;
+            const bool heard = cabOn && share > 0.005f;
+            g.setFont (font (12.0f, true));
+            g.setColour (heard ? colour::dim : colour::high);
+            g.drawText (! cabOn ? juce::String ("NOT HEARD: cab is off")
+                        : heard ? juce::String (juce::roundToInt (share * 100.0f)) + "% of cab mix"
+                                : juce::String ("NOT HEARD: move the A / B knob toward ") + letter(),
+                        getLocalBounds().reduced (10, 6).removeFromTop (18), juce::Justification::centredRight);
+        }
+
         // half a speaker: dust cap at the left (centre), surround at the right (edge)
         const auto a = dragArea();
         const float top = 32.0f, depth = a.getY() - top - 12.0f;

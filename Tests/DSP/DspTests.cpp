@@ -331,6 +331,7 @@ TEST_CASE (virtual_mics_behave_like_mics)
     {
         CHECK (gain (m, 0, 0.2f, 5000) - gain (m, 1, 0.2f, 5000) > 6.0, "%s: edge must be darker than centre", micName (m));
         CHECK (gain (m, 0.3f, 0, 100) - gain (m, 0.3f, 1, 100) > 4.0, "%s: close must have more bass", micName (m));
+        CHECK (gain (m, 0.3f, 0, 300) + gain (m, 0.3f, 0, 5000) - gain (m, 0.3f, 1, 300) - gain (m, 0.3f, 1, 5000) > 12.0, "%s: distance must act above the crossover", micName (m));
         for (int o = m + 1; o < kNumMics; ++o)
         {
             double d = 0;
@@ -615,4 +616,25 @@ int main (int argc, char** argv)
     }
     std::printf ("\n%d test cases, %d failed checks\n", ran, failures);
     return failures == 0 ? 0 : 1;
+}
+
+TEST_CASE (mic_distance_is_clearly_audible_through_the_engine)
+{
+    auto render = [] (float dist)
+    {
+        EngineParams p;           // default routing: the low band bypasses the cabinet
+        p.cabA.distance = dist;
+        Rig r (48000, p);
+        return r.run (synthBass (48000, 1.0, 55.0, 0.25, false, 0.9));
+    };
+    const auto close = render (0), far = render (1);
+    // difference in tone, ignoring overall volume: what is left after the best-fit gain match
+    double xy = 0, xx = 0;
+    for (size_t i = 9600; i < close[0].size(); ++i) { xy += close[0][i] * far[0][i]; xx += close[0][i] * close[0][i]; }
+    const double k = xy / xx;
+    double rr = 0, yy = 0;
+    for (size_t i = 9600; i < close[0].size(); ++i) { const double e = far[0][i] - k * close[0][i]; rr += e * e; yy += far[0][i] * far[0][i]; }
+    const double change = std::sqrt (rr / yy);
+    std::printf ("    tone change close->far: %.2f, level change: %.1f dB\n", change, db (rms (far[0], 9600) / rms (close[0], 9600)));
+    CHECK (change > 0.45, "distance barely changes the sound (%.2f)", change);
 }

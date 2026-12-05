@@ -246,6 +246,44 @@ static void testLevelDrag (PluginProcessor& p, juce::Component& view)
     }
 }
 
+/** Renders the real processor and returns how much the tone differs, ignoring overall level. */
+static double toneChange (const char* id, float a, float b, const char* preset = "Modern Djent")
+{
+    auto one = [&] (float v)
+    {
+        PluginProcessor p;
+        configure (p, 2, 2, 48000, 512);
+        p.presets.loadByName (preset);
+        auto* q = p.apvts.getParameter (id);
+        q->setValueNotifyingHost (q->convertTo0to1 (v));
+        p.syncCabinets();
+        return render (p, 2, 512, 48000);
+    };
+    const auto x = one (a), y = one (b);
+    double xy = 0, xx = 0, rr = 0, yy = 0;
+    for (int i = 9600; i < x.getNumSamples(); ++i) { xy += x.getSample (0, i) * y.getSample (0, i); xx += x.getSample (0, i) * x.getSample (0, i); }
+    for (int i = 9600; i < x.getNumSamples(); ++i)
+    {
+        const double e = y.getSample (0, i) - (xy / xx) * x.getSample (0, i);
+        rr += e * e; yy += y.getSample (0, i) * y.getSample (0, i);
+    }
+    return std::sqrt (rr / yy);
+}
+
+static void testMicsAudible()
+{
+    // through the real processor: every mic control must change the tone, not just the level
+    for (int m = 1; m < 6; ++m)
+    {
+        const auto c = toneChange ("cab_a_mic", 0, (float) m);
+        std::printf ("    mic 0 -> %d: %.2f\n", m, c);
+        CHECK (c > 0.2, "mic type barely audible");
+    }
+    const auto pos = toneChange ("cab_a_pos", 0, 1), dist = toneChange ("cab_a_dist", 0, 1);
+    std::printf ("    position: %.2f\n    distance: %.2f\n", pos, dist);
+    CHECK (pos > 0.4 && dist > 0.4, "position or distance barely audible");
+}
+
 static void testEditor (const juce::File& shots)
 {
     PluginProcessor p;
@@ -306,6 +344,7 @@ int main()
     run ("presets", [&] { testPresets (dir); });
     run ("user_impulse_responses", [&] { testUserIr (dir); });
     run ("ab_and_morph", testAbMorphUndo);
+    run ("cab_mics_audible", testMicsAudible);
     if (juce::Desktop::getInstance().getDisplays().getPrimaryDisplay() != nullptr)
         run ("editor_coverage_and_screenshots", [] { testEditor (juce::File::getCurrentWorkingDirectory().getChildFile ("ui-screenshots")); });
     else

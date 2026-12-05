@@ -36,6 +36,40 @@ private:
     int age = 0;
 };
 
+/** Vertical gain-reduction meter for a main-screen module: fills downward, 0..18 dB. */
+class CompressionMeter final : public juce::Component, public juce::SettableTooltipClient
+{
+public:
+    CompressionMeter() { setTooltip ("Gain reduction: how many dB the compressor is turning the signal down right now."); }
+    void push (float db, bool on)
+    {
+        value = on ? std::max (db, value - 0.8f) : 0.0f;   // fast rise, readable fall
+        active = on;
+        repaint();
+    }
+    float reduction() const { return value; }
+    void paint (juce::Graphics& g) override
+    {
+        auto r = getLocalBounds().toFloat();
+        g.setFont (font (10.5f, true));
+        g.setColour (colour::dim);
+        g.drawText ("GR", r.removeFromTop (14.0f), juce::Justification::centred);
+        const auto text = r.removeFromBottom (15.0f);
+        auto bar = r.withSizeKeepingCentre (14.0f, r.getHeight() - 2.0f);
+        g.setColour (colour::well);
+        g.fillRect (bar);
+        g.setColour (colour::mid);
+        g.fillRect (bar.withHeight (bar.getHeight() * juce::jlimit (0.0f, 1.0f, value / 18.0f)));
+        g.setColour (colour::panelEdge);
+        for (float db : { 3.0f, 6.0f, 9.0f, 12.0f, 15.0f }) g.fillRect (bar.getX() - 4.0f, bar.getY() + bar.getHeight() * db / 18.0f, 4.0f, 1.0f);
+        g.setColour (colour::text);
+        g.drawText (! active ? juce::String ("off") : value < 0.05f ? juce::String ("0 dB") : "-" + juce::String (value, 1), text, juce::Justification::centred);
+    }
+private:
+    float value = 0;
+    bool active = false;
+};
+
 /** Horizontal gain-reduction bar, 0..24 dB. */
 class ReductionMeter final : public juce::Component
 {
