@@ -29,6 +29,8 @@ public:
         env.set (2.0f, 60.0f, fs);
         gateEnv.set (0.5f, 30.0f, fs);
         dc.set (8.0, fs);
+        preLp.set (7500.0, fs);
+        feel.set (4.0f, 90.0f, fs);
         odHp.set (720.0, fs);
         interHp1.set (90.0, fs); interHp2.set (140.0, fs);
         interLp1.set (9000.0, fs); interLp2.set (7000.0, fs);
@@ -42,6 +44,7 @@ public:
         preEmph.reset(); postEmph.reset(); tight.reset();
         a1.reset(); a2.reset(); h1.reset(); c1.reset();
         slewState = 0;
+        preLp.reset(); feel.reset(); postLp.reset();
     }
 
     void set (const DistSettings& s) noexcept
@@ -51,6 +54,8 @@ public:
         const float d = std::clamp (s.drive, 0.0f, 1.0f);
         preGain = dbToGain (d * 42.0f);
         toneLp.set (900.0 * std::pow (18.0, (double) s.tone), fs);
+        // speaker-like second-order roll-off after clipping keeps the fizz down
+        postLp.set (FilterType::LowPass, 1900.0 * std::pow (4.0, (double) s.tone), 0.707, 0, fs);
         slewStep = (float) ((4000.0 + 60000.0 * s.character) * 2.0 / fs) * 4.0f;
         preEmph.set (FilterType::Bell, 1400.0 + 1600.0 * s.character, 0.8, 6.0, fs);
         postEmph.set (FilterType::Bell, 1400.0 + 1600.0 * s.character, 0.8, -3.0, fs);
@@ -59,9 +64,13 @@ public:
 
     float process (float x) noexcept
     {
-        float y = shape (x);
+        // As in an analogue stage, hard playing sags the gain a little and drifts the bias,
+        // so the harmonics move with the note instead of staying frozen.
+        const float e = feel.process (x);
+        const float sag = 1.0f - 0.3f * std::min (1.0f, e * 3.0f);
+        float y = shape (preLp.lp (x) * sag + 0.22f * e);
         y = dc.hp (y);
-        return toneLp.lp (y);
+        return postLp.process (toneLp.lp (y));
     }
 
 private:
@@ -154,10 +163,12 @@ private:
     TriodeStage t1, t2;
     DiodeNode clipNode, odNode;
     Envelope env, gateEnv;
-    OnePole dc, toneLp, odHp, interHp1, interHp2, interLp1, interLp2, tight;
+    Envelope feel;
+    Biquad postLp;
+    OnePole preLp, dc, toneLp, odHp, interHp1, interHp2, interLp1, interLp2, tight;
     Biquad preEmph, postEmph;
     Adaa<TanhShape> a1, a2;
-    Adaa<HardShape> h1;
+    Adaa<KneeShape> h1;
     Adaa<CubicShape> c1;
 };
 
