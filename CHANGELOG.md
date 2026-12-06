@@ -8,7 +8,7 @@ First working version.
 - Three/two/full-band engine with Linkwitz-Riley 12/24/48 dB/oct crossovers.
 - Ten distortion models, four amplifier models, 2x-16x oversampling.
 - Gate, transient shaper, per-band and master compression, 8-band dynamic EQ, limiter.
-- Dual cabinet convolution with six synthetic factory responses and WAV import.
+- Dual cabinet convolution with eleven synthetic factory responses (five fitted to the tonal curves of reference 8x10 and SVT captures, filters are our own) and WAV import.
 - Transpose, tuner, parallel DI, width, A/B, morph, undo, preset browser, 16 factory presets.
 - Drive, amp and factory presets are those of the first build (later reworks were reverted after listening).
 - Mics add an "Original" type, the default, which adds no colour at the default position and distance.

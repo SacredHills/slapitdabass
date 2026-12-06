@@ -11,12 +11,13 @@ struct ImpulseResponse
     bool userSupplied = false;         // virtual mics are not applied to the user's own IRs
 };
 
-inline constexpr int kNumFactoryIrs = 6;
+inline constexpr int kNumFactoryIrs = 11;
 inline constexpr double kMaxIrSeconds = 0.5;
 
 inline const char* factoryIrName (int i)
 {
-    static const char* names[kNumFactoryIrs] = { "Foundry 4x10", "Anvil 8x10", "Deep Well 1x15", "Razor 2x10", "Bunker 6x10", "Studio Direct" };
+    static const char* names[kNumFactoryIrs] = { "Foundry 4x10", "Anvil 8x10", "Deep Well 1x15", "Razor 2x10", "Bunker 6x10", "Studio Direct",
+                                                         "Basalt 8x10", "Monolith 8x10", "Slate 8x10", "Cavern 8x10", "Flint 8x10" };
     return names[std::clamp (i, 0, kNumFactoryIrs - 1)];
 }
 
@@ -80,6 +81,12 @@ inline ImpulseResponse makeFactoryIr (int index, double fs)
         { 65, 0.9, 130, 3.0, 400, -5.0, 2200, 4.0, 4200, 4.5, 6500, 0.47, 0.15 },   // 2x10
         { 45, 1.1,  80, 4.0, 620, -4.5, 1400, 4.0, 2800, 3.5, 4800, 0.89, 0.20 },   // 6x10
         { 28, 0.7,  80, 0.8, 380, -1.0, 2000, 1.0, 5000, 1.0, 12000, 0.0, 0.0 },    // DI
+        // Fitted to the tonal curves of reference 8x10 / SVT captures; the filters are our own.
+        { 62, 1.98, 113, 7.9, 893, -12.0,  700, -6.3, 3121, 8.0, 5907, 0.9, 0.2 },   // Basalt: big low bump, deep scoop, 3k bite
+        { 90, 1.07,  78, 5.1, 431, -12.0, 1120, -8.0, 3415, 7.6, 6442, 0.9, 0.2 },   // Monolith: low weight, clear presence
+        { 90, 0.50, 111, 6.5, 764, -11.6, 1854, -4.4, 5797, 8.0, 3546, 0.9, 0.2 },   // Slate: even, darker top
+        { 55, 1.38,  78, 9.3, 638, -12.0,  892, -8.0, 4059, 6.8, 4439, 0.9, 0.2 },   // Cavern: heaviest lows
+        { 90, 0.64, 184,-2.0, 887,  -9.2, 1794, -8.0, 5766, 8.0, 3279, 0.9, 0.2 },   // Flint: flat, dry
     };
     const Spec& s = specs[std::clamp (index, 0, kNumFactoryIrs - 1)];
 
