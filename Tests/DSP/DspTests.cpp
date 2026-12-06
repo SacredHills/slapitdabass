@@ -41,8 +41,8 @@ TEST_CASE (crossover_recombines_flat)
 
 TEST_CASE (crossover_slopes)
 {
-    const double expected[3] = { 12, 24, 48 };
-    for (int order = 0; order < 3; ++order)
+    const double expected[4] = { 12, 24, 48, 96 };
+    for (int order = 0; order < 4; ++order)
     {
         LinkwitzRiley s;
         s.set (200, order, 48000);
@@ -55,6 +55,14 @@ TEST_CASE (crossover_slopes)
             return db (toneAmplitude (lo, f, 48000, 24000));
         };
         const double slope = level (800) - level (1600);
+        if (order == 3)
+        {
+            // 96 dB/oct falls below float precision within an octave, so compare with the ideal curve nearby
+            const double want = -20.0 * std::log10 (1.0 + std::pow (300.0 / 200.0, 16.0));
+            CHECK (std::abs (level (300) - want) < 1.5, "order 3 at 300 Hz: %.2f dB, expected %.2f", level (300), want);
+            CHECK (std::abs (level (200) + 6.02) < 0.2, "order 3 crossover point %.2f dB", level (200));
+            continue;
+        }
         CHECK (std::abs (slope - expected[order]) < 2.0, "order %d slope %.2f dB/oct", order, slope);
         CHECK (std::abs (level (200) + 6.02) < 0.2, "order %d crossover point %.2f dB", order, level (200));
     }

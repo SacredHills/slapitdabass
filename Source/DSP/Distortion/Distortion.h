@@ -4,7 +4,7 @@
 
 namespace sidb
 {
-enum class DistModel { Tube = 0, SolidState, Asymmetric, Diode, Fuzz, Overdrive, HardClip, SoftClip, Multistage, ModernMetal, DualOpAmp, WarmSaturation, OctaveGrit, Count };
+enum class DistModel { Tube = 0, SolidState, ModernMetal, WarmSaturation, OctaveGrit, Count };
 inline constexpr int kNumDistModels = (int) DistModel::Count;
 
 struct DistSettings
@@ -24,25 +24,16 @@ public:
     {
         fs = sampleRate;
         t1.prepare (fs); t2.prepare (fs);
-        clipNode.prepare (10.0e-9, fs);
-        odNode.prepare (100.0e-12, fs);
         env.set (2.0f, 60.0f, fs);
-        gateEnv.set (0.5f, 30.0f, fs);
         dc.set (8.0, fs);
-        odHp.set (720.0, fs);
-        interHp1.set (90.0, fs); interHp2.set (140.0, fs);
-        splitLp.set (150.0, fs);
         octLp.set (2500.0, fs);
-        interLp1.set (9000.0, fs); interLp2.set (7000.0, fs);
         reset();
     }
 
     void reset() noexcept
     {
-        t1.reset(); t2.reset(); clipNode.reset(); odNode.reset(); env.reset(); gateEnv.reset();
-        dc.reset(); toneLp.reset(); odHp.reset(); interHp1.reset(); interHp2.reset(); interLp1.reset(); interLp2.reset(); splitLp.reset(); octLp.reset(); r1.reset();
-        preEmph.reset(); postEmph.reset(); tight.reset();
-        a1.reset(); a2.reset(); h1.reset(); c1.reset();
+        t1.reset(); t2.reset(); env.reset(); dc.reset(); toneLp.reset(); octLp.reset(); preEmph.reset(); postEmph.reset(); tight.reset();
+        a1.reset(); h1.reset(); c1.reset(); r1.reset();
         slewState = 0;
     }
 
@@ -85,64 +76,6 @@ private:
                 slewState += std::clamp (target - slewState, -slewStep, slewStep);
                 return h1.process (slewState * 1.15) * 0.8f;
             }
-            case DistModel::Asymmetric:
-            {
-                // Bias moves with playing level, so even harmonics follow dynamics.
-                const float e = env.process (x * g);
-                const float b = bias * 0.8f + (0.15f + 0.6f * ch) * std::min (e, 1.5f);
-                const float u = x * g + b;
-                const float pos = a1.process (u);
-                const float neg = a2.process (u * (0.35 + 0.4 * (1.0 - ch)));
-                return (u >= 0 ? pos : neg * 1.4f) * 0.75f;
-            }
-            case DistModel::Diode:
-            {
-                // RC diode clipper: source resistor into capacitor and anti-parallel diodes.
-                constexpr double R = 2200.0;
-                const double vin = x * g * 2.0 + bias * 0.4;
-                clipR = R * (0.5 + 2.0 * ch);
-                return (float) (clipNode.process (vin / clipR, clipR) * 1.25);
-            }
-            case DistModel::Fuzz:
-            {
-                // Two direct-coupled transistor stages with starved bias; quiet tails sputter.
-                const float e = gateEnv.process (x);
-                const float starve = (0.05f + 0.5f * ch) * std::max (0.0f, 1.0f - e * 12.0f);
-                const float s1 = a1.process (x * g * 4.0f + 0.35f + bias);
-                const float s2 = h1.process (s1 * (4.0f + 8.0f * ch) - 0.9f - starve * 4.0f);
-                return s2 * 0.6f;
-            }
-            case DistModel::Overdrive:
-            {
-                // Diodes in an op-amp feedback loop: clean signal plus clipped, mid-boosted current.
-                const double i = odHp.hp (x) / 4700.0 * (0.15 + g * 0.1);
-                const double v = odNode.process (i * 8.0, 51.0e3 + 450.0e3 * st.drive);
-                return (float) (x * (1.0 - 0.6 * ch) + v * 1.3);
-            }
-            case DistModel::HardClip:
-                return h1.process (x * g * (1.0f + ch) + bias * 0.6f) * 0.8f;
-            case DistModel::SoftClip:
-                return c1.process (x * g * (0.4f + 0.8f * ch) + bias * 0.5f) * 0.85f;
-            case DistModel::Multistage:
-            {
-                const float k = std::pow (g, 0.45f);
-                float y = a1.process (x * k * 1.6f + 0.2f + bias * 0.5f);
-                y = interLp1.lp (interHp1.hp (y));
-                y = c1.process (-y * k * (1.0f + ch));
-                y = interLp2.lp (interHp2.hp (y));
-                return a2.process (y * k * 1.5f - 0.15f) * 0.8f;
-            }
-            case DistModel::DualOpAmp:
-            {
-                // Two op-amp stages as in bass preamp pedals: the lows below the split are
-                // driven far less, so the fundamental stays solid while the upper harmonics
-                // clip; a soft first stage feeds a harder second one.
-                const float k = std::pow (g, 0.5f);
-                const float low = splitLp.lp (x), high = x - low;
-                const float s1 = a1.process (high * k * 2.2f + low * k * 0.6f + bias * 0.4f);
-                const float s2 = h1.process (s1 * (1.2f + 3.0f * ch));
-                return (s2 * 0.55f + s1 * 0.5f) * 0.9f;
-            }
             case DistModel::WarmSaturation:
             {
                 // Gentle symmetric saturation with an added even-order term that follows level.
@@ -176,14 +109,13 @@ private:
 
     DistSettings st;
     DistModel model = DistModel::Tube;
-    double fs = 192000.0, clipR = 2200.0;
+    double fs = 192000.0;
     float preGain = 1.0f, slewState = 0, slewStep = 1.0f;
     TriodeStage t1, t2;
-    DiodeNode clipNode, odNode;
-    Envelope env, gateEnv;
-    OnePole splitLp, octLp, dc, toneLp, odHp, interHp1, interHp2, interLp1, interLp2, tight;
+    Envelope env;
+    OnePole octLp, dc, toneLp, tight;
     Biquad preEmph, postEmph;
-    Adaa<TanhShape> a1, a2;
+    Adaa<TanhShape> a1;
     Adaa<HardShape> h1;
     Adaa<CubicShape> c1;
     Adaa<RectShape> r1;

@@ -47,13 +47,15 @@ The mics and positions are filter-based approximations, not measurements of real
 Loaded IRs have leading silence and any inaudible tail trimmed automatically. The virtual mics are switched off when you load your own IR, because that file already contains its mic placement.
 The response preview shows the cabinet only, without the mic filtering.
 
+### Crossover slope
+12, 24, 48 (default) or 96 dB/oct. Steeper slopes keep the bands from overlapping around the crossover points.
+
 ### EQ slopes
 High-pass and low-pass bands can be 12, 24, 36 or 48 dB/oct. Slope does not apply to other band types.
 
 ### Distortion models
-Tube, Solid State, Asymmetric, Diode, Fuzz, Overdrive, Hard Clip, Soft Clip, Multistage, Modern Metal.
-**Character** does something different on each (for example second-stage amount on Tube, bias starvation on
-Fuzz, clean/clipped balance on Overdrive). **Bias** shifts the operating point.
+Tube, Solid State, Modern Metal, Warm Saturation, Octave Grit.
+**Character** does something different on each (for example second-stage amount on Tube, rectified-branch amount on Octave Grit). **Bias** shifts the operating point.
 
 ### Amplifiers
 - **Modern Grind**: clean low-mids in parallel with a tight diode-clipped upper path. Character moves the tight filter.

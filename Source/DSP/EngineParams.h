@@ -36,7 +36,7 @@ struct EngineParams
     // transient shaper
     float transAttack = 0, transSustain = 0, transSensitivity = 0.5f, transOutput = 0;
     // crossover
-    float bandMode = 0, xoverLow = 220, xoverHigh = 1400, xoverSlope = 1;
+    float bandMode = 0, xoverLow = 220, xoverHigh = 1400, xoverSlope = 2;
     BandParams low, mid, high;
     // low-end engine
     float lowCleanPreserve = 0, subCut = 28, subEnhance = 0, lowTransient = 0;
@@ -66,10 +66,10 @@ struct EngineParams
         eq[1].type = (float) FilterType::LowShelf;
         eq[6].type = (float) FilterType::HighShelf;
         eq[7].type = (float) FilterType::LowPass;
-        low.model = 7; low.drive = 0.12f; low.tone = 0.6f; low.blend = 0.5f;
+        low.model = 3; low.drive = 0.12f; low.tone = 0.6f; low.blend = 0.5f;
         low.comp = { 1, -24, 4, 15, 140, 6, 4, 1 };
         mid.model = 0; mid.drive = 0.35f;
-        high.model = 9; high.drive = 0.45f; high.tone = 0.8f; high.level = -3;
+        high.model = 2; high.drive = 0.45f; high.tone = 0.8f; high.level = -3;
     }
 };
 } // namespace sidb

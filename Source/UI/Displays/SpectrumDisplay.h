@@ -259,8 +259,8 @@ private:
     {
         const int mode = (int) value ("band_mode");
         if (mode == 2) return 1.0;
-        const int slope = juce::jlimit (0, 2, (int) value ("xover_slope"));
-        const double n = slope == 0 ? 2.0 : slope == 1 ? 4.0 : 8.0;
+        const int slope = juce::jlimit (0, 3, (int) value ("xover_slope"));
+        const double n = slope == 0 ? 2.0 : slope == 1 ? 4.0 : slope == 2 ? 8.0 : 16.0;
         const double a = std::pow (hz / lowHz(), n), b = std::pow (hz / highHz(), n);
         if (band == 0) return 1.0 / (1.0 + a);
         const double aboveLow = a / (1.0 + a);

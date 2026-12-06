@@ -20,9 +20,7 @@ struct ParamSpec
 
 inline const std::vector<std::string>& distModelNames()
 {
-    static const std::vector<std::string> n { "Tube", "Solid State", "Asymmetric", "Diode", "Fuzz", "Overdrive",
-                                              "Hard Clip", "Soft Clip", "Multistage", "Modern Metal",
-                                              "Dual Op-Amp", "Warm Saturation", "Octave Grit" };
+    static const std::vector<std::string> n { "Tube", "Solid State", "Modern Metal", "Warm Saturation", "Octave Grit" };
     return n;
 }
 inline const std::vector<std::string>& ampModelNames()
@@ -71,7 +69,7 @@ inline std::vector<ParamSpec> buildParameterSpecs()
     C ("band_mode", "Band Mode", { "3 Band", "2 Band", "Full Band" }, R (bandMode));
     F ("xover_low", "Low/Mid Crossover", 60, 600, "Hz", R (xoverLow), 200);
     F ("xover_high", "Mid/High Crossover", 600, 5000, "Hz", R (xoverHigh), 1600);
-    C ("xover_slope", "Crossover Slope", { "12 dB/oct", "24 dB/oct", "48 dB/oct" }, R (xoverSlope));
+    C ("xover_slope", "Crossover Slope", { "12 dB/oct", "24 dB/oct", "48 dB/oct", "96 dB/oct" }, R (xoverSlope));
 
     const char* ids[3] = { "low", "mid", "high" };
     const char* names[3] = { "Low", "Mid", "High" };

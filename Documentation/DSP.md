@@ -18,6 +18,9 @@ It is reported to the host and updated when settings change.
 There are three oversampled stages in series (bands, amplifier, final saturation). Disabled stages keep their
 delay, so switching them does not change timing.
 
+## Crossover
+Slopes are 12, 24, 48 or 96 dB/oct (default 48) so neighbouring bands overlap as little as possible.
+
 ## Crossover phase
 Linkwitz-Riley splits sum to an **all-pass**: magnitude is flat (tested to within 0.05 dB, 20 Hz to 20 kHz, all
 slopes and modes) but phase rotates around the crossover points. This is inherent to this minimum-latency design.
@@ -32,21 +35,15 @@ that interaction is part of the sound and should be checked by ear.
 |---|---|---|---|---|---|
 | Tube | -25 | -44 | -61 | -87 | -88 |
 | Solid State | -15 | -23 | -29 | -77 | -89 |
-| Asymmetric | -26 | -39 | -58 | -77 | -83 |
-| Diode | -15 | -27 | -40 | -92 | -92 |
-| Fuzz | -26 | -32 | -38 | -92 | -92 |
-| Overdrive | -16 | -23 | -31 | -92 | -92 |
-| Hard Clip | -27 | -42 | -57 | -92 | -92 |
-| Soft Clip | -28 | -44 | -63 | -92 | -92 |
-| Multistage | -30 | -39 | -60 | -92 | -92 |
 | Modern Metal | -29 | -39 | -54 | -92 | -92 |
+| Warm Saturation | -26 | -38 | -55 | -92 | -92 |
+| Octave Grit | -28 | -44 | -61 | -89 | -89 |
 
-The 5 kHz case is a stress test (bass fundamentals are far lower), but Solid State, Diode, Fuzz and Overdrive
-benefit clearly from 8x. This measurement covers the distortion models alone, not the amplifiers.
+The 5 kHz case is a stress test (bass fundamentals are far lower), but Solid State
+benefits clearly from 8x. This measurement covers the distortion models alone, not the amplifiers.
 
 ## Nonlinear modelling
-- **Diode, Modern Grind clipper**: RC node with anti-parallel diodes, trapezoidal integration, damped Newton.
-- **Overdrive**: diodes in an op-amp feedback loop, same solver.
+- **Modern Grind amplifier clipper**: RC node with anti-parallel diodes, trapezoidal integration, damped Newton.
 - **Tube stages**: Koren 12AX7 equation solved against the plate load line (tabulated), plus grid-blocking and
   cathode-bias dynamics.
 - **Tube Growl tone stack**: symbolic analysis of the passive network, bilinear transform.

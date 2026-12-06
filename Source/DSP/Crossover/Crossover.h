@@ -3,18 +3,20 @@
 
 namespace sidb
 {
-/** One Linkwitz-Riley split. order: 0 = LR2 (12 dB/oct), 1 = LR4 (24), 2 = LR8 (48).
+/** One Linkwitz-Riley split. order: 0 = LR2 (12 dB/oct), 1 = LR4 (24), 2 = LR8 (48), 3 = LR16 (96).
     low + high is always an all-pass (flat magnitude). */
 class LinkwitzRiley
 {
 public:
     void set (double fc, int order, double fs) noexcept
     {
-        ord = std::clamp (order, 0, 2);
-        static constexpr double q[3][4] = { { 0.5, 0, 0, 0 },
-                                            { 0.70710678, 0.70710678, 0, 0 },
-                                            { 0.54119610, 1.30656296, 0.54119610, 1.30656296 } };
-        sections = ord == 0 ? 1 : ord == 1 ? 2 : 4;
+        ord = std::clamp (order, 0, 3);
+        static constexpr double q[4][8] = { { 0.5, 0, 0, 0, 0, 0, 0, 0 },
+                                            { 0.70710678, 0.70710678, 0, 0, 0, 0, 0, 0 },
+                                            { 0.54119610, 1.30656296, 0.54119610, 1.30656296, 0, 0, 0, 0 },
+                                            { 0.50979558, 0.60134489, 0.89997622, 2.56291545,
+                                              0.50979558, 0.60134489, 0.89997622, 2.56291545 } };
+        sections = ord == 0 ? 1 : ord == 1 ? 2 : ord == 2 ? 4 : 8;
         for (int i = 0; i < sections; ++i)
         {
             lp[(size_t) i].set (fc, q[ord][i], fs);
@@ -38,7 +40,7 @@ public:
         for (auto& f : hp) f.reset();
     }
 private:
-    std::array<Svf, 4> lp, hp;
+    std::array<Svf, 8> lp, hp;
     int ord = 1, sections = 2;
 };
 
