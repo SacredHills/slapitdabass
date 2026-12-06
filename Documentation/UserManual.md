@@ -48,7 +48,7 @@ Loaded IRs have leading silence and any inaudible tail trimmed automatically. Th
 The response preview shows the cabinet only, without the mic filtering.
 
 ### Crossover slope
-12 (default), 24, 48 or 96 dB/oct. 12 gives round, overlapping bands; steeper slopes separate them. Drag L and H sideways to set the crossovers (M slides both) and up or down for each band level.
+12 (default), 24, 48 or 96 dB/oct. 12 gives round, overlapping bands; steeper slopes separate them. Drag L and H sideways to set the crossovers (M moves only its level) and up or down for each band level.
 
 ### EQ slopes
 High-pass and low-pass bands can be 12, 24, 36 or 48 dB/oct. Slope does not apply to other band types.

@@ -260,7 +260,7 @@ static void testLevelDrag (PluginProcessor& p, juce::Component& view)
     const auto h = sideways (2, 25.0f);
     CHECK (h.second > 1.05f && std::abs (h.first - 1.0f) < 1.0e-4f, "H moves only the high crossover");
     const auto m = sideways (1, 25.0f);
-    CHECK (m.first > 1.05f && m.second > 1.05f && std::abs (m.first - m.second) < 0.05f, "M slides both crossovers together");
+    CHECK (std::abs (m.first - 1.0f) < 1.0e-4f && std::abs (m.second - 1.0f) < 1.0e-4f, "M changes only its level");
 }
 
 /** Renders the real processor and returns how much the tone differs, ignoring overall level. */

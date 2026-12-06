@@ -225,13 +225,6 @@ public:
                 setValue ("xover_low", (float) std::min (hz, (mode == 0 ? startHigh : 1.0e9) / 1.5), false);
             else if (node == 2)
                 setValue ("xover_high", (float) std::max (hz, startLow * 1.5), false);
-            else if (node == 1 && mode == 0)
-            {
-                // the mid handle slides the whole mid band, keeping its width
-                const double shift = hzFor (e.position.x - grabX) / std::sqrt (startLow * startHigh);
-                setValue ("xover_low", (float) (startLow * shift), false);
-                setValue ("xover_high", (float) std::max (startHigh * shift, value ("xover_low") * 1.5), false);
-            }
         }
         repaint();
     }
@@ -318,7 +311,6 @@ private:
         std::vector<const char*> ids { levelId (node) };
         if (mode != 2 && node == 0) ids.push_back ("xover_low");
         if (mode != 2 && node == 2) ids.push_back ("xover_high");
-        if (mode == 0 && node == 1) { ids.push_back ("xover_low"); ids.push_back ("xover_high"); }
         return ids;
     }
 
