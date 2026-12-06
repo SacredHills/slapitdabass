@@ -166,6 +166,7 @@ static juce::Result readIrFile (const juce::File& file, double targetRate, Impul
     ir.userSupplied = true;
     ir.left = convert (0);
     if (stereo) ir.right = convert (1);
+    trimIr (ir);
     normaliseIr (ir);
     return juce::Result::ok();
 }

@@ -44,7 +44,7 @@ The top right of each picture shows how much of the cab sound that mic provides.
 other mic is not heard.
 
 The mics and positions are filter-based approximations, not measurements of real microphones or speakers.
-They are switched off when you load your own IR, because that file already contains its mic placement.
+Loaded IRs have leading silence and any inaudible tail trimmed automatically. The virtual mics are switched off when you load your own IR, because that file already contains its mic placement.
 The response preview shows the cabinet only, without the mic filtering.
 
 ### EQ slopes

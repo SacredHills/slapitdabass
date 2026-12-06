@@ -20,6 +20,34 @@ inline const char* factoryIrName (int i)
     return names[std::clamp (i, 0, kNumFactoryIrs - 1)];
 }
 
+/** Removes the silence before the first arrival and the inaudible tail of a recorded IR. Without this
+    the cab would sit tens of milliseconds behind the low band, which bypasses it. Channels are cut
+    together so stereo timing is kept. */
+inline void trimIr (ImpulseResponse& ir)
+{
+    float peak = 0;
+    for (const auto* c : { &ir.left, &ir.right }) for (float v : *c) peak = std::max (peak, std::abs (v));
+    if (peak <= 0) return;
+    const float startLevel = peak * 0.05f, tailLevel = peak * 3.0e-4f;       // -26 dB arrival, -70 dB tail
+    size_t first = ir.left.size(), last = 0;
+    for (const auto* c : { &ir.left, &ir.right })
+        for (size_t i = 0; i < c->size(); ++i)
+        {
+            const float a = std::abs ((*c)[i]);
+            if (a >= startLevel) first = std::min (first, i);
+            if (a >= tailLevel) last = std::max (last, i);
+        }
+    if (first >= ir.left.size()) return;
+    first = first > 16 ? first - 16 : 0;                                      // keep the pre-ringing
+    const size_t end = std::min (ir.left.size(), last + 1 + 64);
+    if (end <= first) return;
+    for (auto* c : { &ir.left, &ir.right })
+        if (! c->empty()) { c->erase (c->begin() + (long) std::min (end, c->size()), c->end()); c->erase (c->begin(), c->begin() + (long) first); }
+    const size_t fade = std::min<size_t> (64, ir.left.size() / 4);
+    for (auto* c : { &ir.left, &ir.right })
+        for (size_t i = 0; i < fade && i < c->size(); ++i) (*c)[c->size() - 1 - i] *= (float) i / (float) fade;
+}
+
 /** Scales an IR so that its average magnitude response between 80 Hz and 1 kHz is unity. */
 inline void normaliseIr (ImpulseResponse& ir)
 {

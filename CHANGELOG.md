@@ -12,6 +12,8 @@ First working version.
 - Transpose, tuner, parallel DI, width, A/B, morph, undo, preset browser, 16 factory presets.
 - Drive, amp and factory presets are those of the first build (later reworks were reverted after listening).
 - Mics add an "Original" type, the default, which adds no colour at the default position and distance.
+- Loaded IRs are trimmed: leading silence and the inaudible tail are removed so a recorded cab stays in time with
+  the low band.
 - Low-band gain-reduction meter on the Tone page. Much more distinct mic types and distance; mics that are not in
   the mix are flagged.
 - Tone page: larger display with draggable L/M/H band levels. Cab mics now follow the pointer and are labelled.

@@ -349,6 +349,20 @@ TEST_CASE (original_mic_adds_nothing_at_the_default_spot)
     CHECK (err < 1.0e-4, "default mic colours the sound (%.6f)", err);
 }
 
+TEST_CASE (trim_removes_pre_delay_and_tail)
+{
+    ImpulseResponse ir; ir.sampleRate = 48000;
+    ir.left.assign (30000, 0.0f);
+    ir.left[1000] = 1.0f; ir.left[1010] = -0.5f; ir.left[3000] = 1.0e-5f;     // arrival, ring, inaudible tail
+    ir.right = ir.left;
+    trimIr (ir);
+    CHECK (ir.left.size() < 200, "trimmed length %zu", ir.left.size());
+    size_t peakAt = 0;
+    for (size_t i = 0; i < ir.left.size(); ++i) if (std::abs (ir.left[i]) > std::abs (ir.left[peakAt])) peakAt = i;
+    CHECK (peakAt <= 16, "arrival at %zu", peakAt);
+    CHECK (ir.left.size() == ir.right.size(), "channels stay aligned");
+}
+
 TEST_CASE (cab_pan_and_polarity)
 {
     auto render = [] (float pan, float phaseB)
