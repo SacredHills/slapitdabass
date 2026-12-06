@@ -602,7 +602,8 @@ TEST_CASE (report_cpu_and_latency)
 
 TEST_CASE (factory_presets_are_valid_and_level_matched)
 {
-    auto phrase = synthBass (48000, 3, 41.2, 0.25, false, 0.8);
+    // a DI with a recording's spectral balance (low-heavy); presets are levelled on it
+    auto phrase = realisticBass (48000, 3, 41.2, 0.25, false, 550.0);
     for (const auto& preset : factoryPresets())
     {
         for (const auto& [id, v] : preset.values)

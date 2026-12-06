@@ -74,6 +74,18 @@ inline std::vector<float> synthBass (double fs, double seconds, double freq, dou
     for (auto& x : out) x *= 0.35f / peak;
     return out;
 }
+/** A DI bass with the spectral balance of a real recording: most energy in the low band, little above
+    1 kHz (measured on a recorded DI; the plain synthBass has far too much treble for tuning drives). */
+inline std::vector<float> realisticBass (double fs, double seconds, double freq, double noteLen, bool palmMute, double cutoffHz = 330.0)
+{
+    auto v = synthBass (fs, seconds, freq, noteLen, palmMute, 0.04);
+    const double a = std::exp (-2.0 * 3.14159265358979 * cutoffHz / fs);
+    double s1 = 0, s2 = 0, s3 = 0;
+    float peak = 0;
+    for (auto& x : v) { s1 = x + a * (s1 - x); s2 = s1 + a * (s2 - s1); s3 = s2 + a * (s3 - s2); x = (float) s3; peak = std::max (peak, std::abs (x)); }
+    for (auto& x : v) x *= 0.42f / peak;     // peaks near -7.5 dBFS, like the recording
+    return v;
+}
 inline double rms (const std::vector<float>& v, size_t from = 0)
 {
     double s = 0; for (size_t i = from; i < v.size(); ++i) s += (double) v[i] * v[i];
