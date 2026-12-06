@@ -19,7 +19,7 @@ There are three oversampled stages in series (bands, amplifier, final saturation
 delay, so switching them does not change timing.
 
 ## Crossover
-Slopes are 12, 24, 48 or 96 dB/oct (default 48) so neighbouring bands overlap as little as possible.
+Slopes are 12, 24, 48 or 96 dB/oct. The default is 12 dB/oct for rounded, overlapping bands; steeper settings separate them more.
 
 ## Crossover phase
 Linkwitz-Riley splits sum to an **all-pass**: magnitude is flat (tested to within 0.05 dB, 20 Hz to 20 kHz, all

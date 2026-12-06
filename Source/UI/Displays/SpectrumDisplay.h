@@ -103,10 +103,11 @@ public:
     {
         const double f1 = lowHz(), f2 = highHz();
         const int mode = (int) value ("band_mode");
+        // handles sit on their crossover points (like an EQ); the mid handle sits at the middle of its band
         const double hz = mode == 2 ? std::sqrt (kMinHz * kMaxHz)
-                        : band == 0 ? std::sqrt (35.0 * f1)
-                        : band == 1 ? std::sqrt (f1 * (mode == 1 ? 8000.0 : f2))
-                                    : std::sqrt (f2 * 12000.0);
+                        : band == 0 ? f1
+                        : band == 1 ? std::sqrt (f1 * (mode == 1 ? 4000.0 : f2))
+                                    : f2;
         return { xFor (hz), levelY (value (levelId (band))) };
     }
     bool hasBand (int band) const
@@ -207,17 +208,36 @@ public:
         dragging = node >= 0 ? levelId (node) : hitLine (e.position.x);
         if (dragging == nullptr) return;
         grabOffset = node >= 0 ? e.position.y - nodePoint (node).y : 0.0f;
-        param (dragging).beginChangeGesture();
+        grabX = node >= 0 ? e.position.x - nodePoint (node).x : 0.0f;
+        startLow = lowHz(); startHigh = highHz(); startX = e.position.x;
+        for (auto* id : touched()) param (id).beginChangeGesture();
     }
     void mouseDrag (const juce::MouseEvent& e) override
     {
         if (dragging == nullptr) return;
-        setValue (dragging, node >= 0 ? levelForY (e.position.y - grabOffset) : (float) hzFor (e.position.x), false);
+        if (node < 0) { setValue (dragging, (float) hzFor (e.position.x), false); repaint(); return; }
+        setValue (levelId (node), levelForY (e.position.y - grabOffset), false);
+        const int mode = (int) value ("band_mode");
+        const double hz = hzFor (e.position.x - grabX);
+        if (mode != 2)
+        {
+            if (node == 0)
+                setValue ("xover_low", (float) std::min (hz, (mode == 0 ? startHigh : 1.0e9) / 1.5), false);
+            else if (node == 2)
+                setValue ("xover_high", (float) std::max (hz, startLow * 1.5), false);
+            else if (node == 1 && mode == 0)
+            {
+                // the mid handle slides the whole mid band, keeping its width
+                const double shift = hzFor (e.position.x - grabX) / std::sqrt (startLow * startHigh);
+                setValue ("xover_low", (float) (startLow * shift), false);
+                setValue ("xover_high", (float) std::max (startHigh * shift, value ("xover_low") * 1.5), false);
+            }
+        }
         repaint();
     }
     void mouseUp (const juce::MouseEvent&) override
     {
-        if (dragging != nullptr) param (dragging).endChangeGesture();
+        if (dragging != nullptr) for (auto* id : touched()) param (id).endChangeGesture();
         dragging = nullptr;
         node = -1;
         repaint();
@@ -291,6 +311,16 @@ private:
         if (gesture) p.endChangeGesture();
     }
     void hideEditor() { editor.setVisible (false); editing = nullptr; }
+    std::vector<const char*> touched() const
+    {
+        if (node < 0) return { dragging };
+        const int mode = (int) value ("band_mode");
+        std::vector<const char*> ids { levelId (node) };
+        if (mode != 2 && node == 0) ids.push_back ("xover_low");
+        if (mode != 2 && node == 2) ids.push_back ("xover_high");
+        if (mode == 0 && node == 1) { ids.push_back ("xover_low"); ids.push_back ("xover_high"); }
+        return ids;
+    }
 
     PluginProcessor& proc;
     Analyser in, out;
@@ -298,7 +328,8 @@ private:
     const char* dragging = nullptr;
     const char* editing = nullptr;
     int node = -1;
-    float grabOffset = 0.0f;
+    float grabOffset = 0.0f, grabX = 0.0f, startX = 0.0f;
+    double startLow = 200.0, startHigh = 1600.0;
 };
 
 /** Eight-band EQ curve over the output spectrum. Drag nodes; mouse wheel changes Q. */

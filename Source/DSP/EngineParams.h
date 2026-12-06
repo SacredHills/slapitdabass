@@ -36,7 +36,7 @@ struct EngineParams
     // transient shaper
     float transAttack = 0, transSustain = 0, transSensitivity = 0.5f, transOutput = 0;
     // crossover
-    float bandMode = 0, xoverLow = 220, xoverHigh = 1400, xoverSlope = 2;
+    float bandMode = 0, xoverLow = 220, xoverHigh = 1400, xoverSlope = 0;
     BandParams low, mid, high;
     // low-end engine
     float lowCleanPreserve = 0, subCut = 28, subEnhance = 0, lowTransient = 0;

@@ -244,6 +244,23 @@ static void testLevelDrag (PluginProcessor& p, juce::Component& view)
         auto* q = p.apvts.getParameter (ids[band]);
         CHECK (std::abs (q->getValue() - q->getDefaultValue()) < 1.0e-4f, "double-click resets the level");
     }
+
+    // handles also move sideways: L and H set their crossover, M slides both
+    auto sideways = [&] (int band, float dx)
+    {
+        const float lo = getParam (p, "xover_low"), hi = getParam (p, "xover_high");
+        const auto from = d.nodePoint (band), to = from.translated (dx, 0.0f);
+        d.mouseDown (mouseAt (d, from));
+        d.mouseDrag (mouseAt (d, to));
+        d.mouseUp (mouseAt (d, to));
+        return std::pair<float, float> { getParam (p, "xover_low") / lo, getParam (p, "xover_high") / hi };
+    };
+    const auto l = sideways (0, -25.0f);
+    CHECK (l.first < 0.95f && std::abs (l.second - 1.0f) < 1.0e-4f, "L moves only the low crossover");
+    const auto h = sideways (2, 25.0f);
+    CHECK (h.second > 1.05f && std::abs (h.first - 1.0f) < 1.0e-4f, "H moves only the high crossover");
+    const auto m = sideways (1, 25.0f);
+    CHECK (m.first > 1.05f && m.second > 1.05f && std::abs (m.first - m.second) < 0.05f, "M slides both crossovers together");
 }
 
 /** Renders the real processor and returns how much the tone differs, ignoring overall level. */
