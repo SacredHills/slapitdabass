@@ -21,7 +21,8 @@ struct ParamSpec
 inline const std::vector<std::string>& distModelNames()
 {
     static const std::vector<std::string> n { "Tube", "Solid State", "Asymmetric", "Diode", "Fuzz", "Overdrive",
-                                              "Hard Clip", "Soft Clip", "Multistage", "Modern Metal" };
+                                              "Hard Clip", "Soft Clip", "Multistage", "Modern Metal",
+                                              "Dual Op-Amp", "Warm Saturation", "Octave Grit" };
     return n;
 }
 inline const std::vector<std::string>& ampModelNames()

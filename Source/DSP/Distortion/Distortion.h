@@ -4,7 +4,7 @@
 
 namespace sidb
 {
-enum class DistModel { Tube = 0, SolidState, Asymmetric, Diode, Fuzz, Overdrive, HardClip, SoftClip, Multistage, ModernMetal, Count };
+enum class DistModel { Tube = 0, SolidState, Asymmetric, Diode, Fuzz, Overdrive, HardClip, SoftClip, Multistage, ModernMetal, DualOpAmp, WarmSaturation, OctaveGrit, Count };
 inline constexpr int kNumDistModels = (int) DistModel::Count;
 
 struct DistSettings
@@ -31,6 +31,8 @@ public:
         dc.set (8.0, fs);
         odHp.set (720.0, fs);
         interHp1.set (90.0, fs); interHp2.set (140.0, fs);
+        splitLp.set (150.0, fs);
+        octLp.set (2500.0, fs);
         interLp1.set (9000.0, fs); interLp2.set (7000.0, fs);
         reset();
     }
@@ -38,7 +40,7 @@ public:
     void reset() noexcept
     {
         t1.reset(); t2.reset(); clipNode.reset(); odNode.reset(); env.reset(); gateEnv.reset();
-        dc.reset(); toneLp.reset(); odHp.reset(); interHp1.reset(); interHp2.reset(); interLp1.reset(); interLp2.reset();
+        dc.reset(); toneLp.reset(); odHp.reset(); interHp1.reset(); interHp2.reset(); interLp1.reset(); interLp2.reset(); splitLp.reset(); octLp.reset(); r1.reset();
         preEmph.reset(); postEmph.reset(); tight.reset();
         a1.reset(); a2.reset(); h1.reset(); c1.reset();
         slewState = 0;
@@ -130,6 +132,31 @@ private:
                 y = interLp2.lp (interHp2.hp (y));
                 return a2.process (y * k * 1.5f - 0.15f) * 0.8f;
             }
+            case DistModel::DualOpAmp:
+            {
+                // Two op-amp stages as in bass preamp pedals: the lows below the split are
+                // driven far less, so the fundamental stays solid while the upper harmonics
+                // clip; a soft first stage feeds a harder second one.
+                const float k = std::pow (g, 0.5f);
+                const float low = splitLp.lp (x), high = x - low;
+                const float s1 = a1.process (high * k * 2.2f + low * k * 0.6f + bias * 0.4f);
+                const float s2 = h1.process (s1 * (1.2f + 3.0f * ch));
+                return (s2 * 0.55f + s1 * 0.5f) * 0.9f;
+            }
+            case DistModel::WarmSaturation:
+            {
+                // Gentle symmetric saturation with an added even-order term that follows level.
+                const float u = x * g * (0.45f + 0.5f * ch) + bias * 0.4f;
+                const float y = c1.process (u);
+                return (y + (0.25f * ch + 0.1f) * (y * y - 0.25f)) * 0.85f;
+            }
+            case DistModel::OctaveGrit:
+            {
+                // Full-wave rectified branch (octave up, band-limited) blended into a clipped dry branch.
+                const float clipped = a1.process (x * g * 1.4f + bias * 0.4f);
+                const float rect = octLp.lp (r1.process (x * g * 1.1f));
+                return clipped * (1.0f - 0.55f * ch) + (rect - 0.3f) * 0.9f * ch;
+            }
             case DistModel::ModernMetal:
             default:
             {
@@ -154,11 +181,12 @@ private:
     TriodeStage t1, t2;
     DiodeNode clipNode, odNode;
     Envelope env, gateEnv;
-    OnePole dc, toneLp, odHp, interHp1, interHp2, interLp1, interLp2, tight;
+    OnePole splitLp, octLp, dc, toneLp, odHp, interHp1, interHp2, interLp1, interLp2, tight;
     Biquad preEmph, postEmph;
     Adaa<TanhShape> a1, a2;
     Adaa<HardShape> h1;
     Adaa<CubicShape> c1;
+    Adaa<RectShape> r1;
 };
 
 /** Level compensation so that changing model or drive does not mostly change loudness.
