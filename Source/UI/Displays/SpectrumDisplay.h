@@ -225,6 +225,14 @@ public:
                 setValue ("xover_low", (float) std::min (hz, (mode == 0 ? startHigh : 1.0e9) / 1.5), false);
             else if (node == 2)
                 setValue ("xover_high", (float) std::max (hz, startLow * 1.5), false);
+            else if (node == 1 && mode == 0)
+            {
+                // slide the whole mid band, keeping its width; L and H mark its edges so they follow
+                const double shift = hz / std::sqrt (startLow * startHigh);
+                const double lo = juce::jlimit (40.0, 600.0, startLow * shift);
+                setValue ("xover_low", (float) lo, false);
+                setValue ("xover_high", (float) std::max (startHigh * (lo / startLow), lo * 1.5), false);
+            }
         }
         repaint();
     }
@@ -311,6 +319,7 @@ private:
         std::vector<const char*> ids { levelId (node) };
         if (mode != 2 && node == 0) ids.push_back ("xover_low");
         if (mode != 2 && node == 2) ids.push_back ("xover_high");
+        if (mode == 0 && node == 1) { ids.push_back ("xover_low"); ids.push_back ("xover_high"); }
         return ids;
     }
 
