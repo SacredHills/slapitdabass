@@ -106,17 +106,19 @@ public:
         reset();
     }
     void reset() noexcept { shift = 0; cathode.reset(); miller.reset(); couple.reset(); }
+    /** Scales grid-leak bias shift ("blocking"): 1 = full, lower values keep a cranked stage from sputtering. */
+    void setBlocking (float amount) noexcept { blocking = amount; }
 
     float process (float x, float gain, float biasVolts) noexcept
     {
-        const float grid = x * gain - shift + biasVolts;
+        const float grid = x * gain - shift * blocking + biasVolts;
         const float over = std::max (0.0f, grid - 1.5f);
         shift = over > shift ? over + chargeA * (shift - over) : shift * leakA;
         const float y = TriodeTable::get().lookup (grid - cathode.lp (std::abs (grid)) * 0.12f);
         return couple.hp (miller.lp (y));
     }
 private:
-    float shift = 0, chargeA = 0, leakA = 0;
+    float shift = 0, chargeA = 0, leakA = 0, blocking = 1.0f;
     OnePole cathode, miller, couple;
 };
 } // namespace sidb

@@ -55,6 +55,34 @@ TEST_CASE (free_bands_are_independent_filters)
     CHECK (low > -3.0 && mid > -3.0, "bands pass the spectrum overall");
 }
 
+TEST_CASE (cranked_drive_keeps_the_fundamental)
+{
+    // A cranked stage must stay a distorted note, not break up: the fundamental has to remain the
+    // strongest part of the output at every drive and level (Octave Grit adds an octave by design).
+    const double fs = 192000; const int n = 1 << 16;
+    for (int m = 0; m < kNumDistModels; ++m)
+    {
+        if (m == (int) DistModel::OctaveGrit) continue;
+        for (float drive : { 0.5f, 0.8f, 1.0f })
+            for (float db : { -35.0f, -25.0f, -15.0f })
+            {
+                Distortion d; d.prepare (fs); d.set ({ m, drive, 0.5f, 0.0f, 0.6f });
+                const double f0 = 187.5, a = std::pow (10.0, db / 20);
+                std::vector<double> y ((size_t) n);
+                for (int i = 0; i < 2 * n; ++i)
+                {
+                    const float v = d.process ((float) (a * std::sin (2 * 3.14159265358979 * f0 * i / fs)));
+                    if (i >= n) y[(size_t) (i - n)] = v;
+                }
+                std::complex<double> c;
+                double tot = 0;
+                for (int i = 0; i < n; ++i) { c += y[(size_t) i] * std::polar (1.0, -2 * 3.14159265358979 * f0 * i / fs); tot += y[(size_t) i] * y[(size_t) i]; }
+                const double share = 2.0 * std::norm (c) / ((double) n * n) / (tot / n);
+                CHECK (share > 0.45, "model %d drive %.1f at %.0f dBFS: fundamental carries only %.0f%% of the power", m, drive, db, share * 100);
+            }
+    }
+}
+
 TEST_CASE (crossover_recombines_flat)
 {
     for (double fs : { 44100.0, 96000.0, 192000.0 })

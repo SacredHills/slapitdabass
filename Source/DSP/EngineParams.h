@@ -68,8 +68,8 @@ struct EngineParams
         eq[7].type = (float) FilterType::LowPass;
         low.model = 3; low.drive = 0.12f; low.tone = 0.6f; low.blend = 0.5f;
         low.comp = { 1, -24, 4, 15, 140, 6, 4, 1 };
-        mid.model = 0; mid.drive = 0.35f;
-        high.model = 2; high.drive = 0.45f; high.tone = 0.8f; high.level = -3;
+        mid.model = 5; mid.drive = 0.35f;
+        high.model = 6; high.drive = 0.45f; high.tone = 0.8f; high.level = -3;
     }
 };
 } // namespace sidb
