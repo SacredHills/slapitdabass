@@ -139,7 +139,7 @@ void Engine::update (const EngineParams& p, int) noexcept
     transient.set ({ p.transAttack, p.transSustain, p.transSensitivity, p.transOutput });
     lowTransientShaper.set ({ p.lowTransient, 0.0f, 0.5f, 0.0f });
 
-    for (auto& x : xover) x.set ((BandMode) choice (p.bandMode), p.xoverLow, p.xoverHigh, choice (p.xoverSlope), fs);
+    for (auto& x : xover) x.set ((BandMode) choice (p.bandMode), p.xoverLow, p.xoverHigh, choice (p.xoverSlope), fs, p.midCentre);
 
     const bool anySolo = flag (p.low.solo) || flag (p.mid.solo) || flag (p.high.solo);
     const BandParams* bp[3] = { &p.low, &p.mid, &p.high };

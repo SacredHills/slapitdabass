@@ -18,7 +18,12 @@ It is reported to the host and updated when settings change.
 There are three oversampled stages in series (bands, amplifier, final saturation). Disabled stages keep their
 delay, so switching them does not change timing.
 
-## Crossover
+## Free bands
+Default band mode. Three parallel filters with no phase compensation: low = two one-pole low-passes at the low frequency,
+high = two one-pole high-passes at the high frequency, mid = a one-pole high-pass and low-pass two octaves either side of its centre.
+They overlap, so their sum is not flat (dips where bands cross); the display plots the complex sum. Slope does not apply here.
+
+## Linked crossover
 Slopes are 12, 24, 48 or 96 dB/oct. The default is 12 dB/oct for rounded, overlapping bands; steeper settings separate them more.
 
 ## Crossover phase

@@ -12,6 +12,45 @@ void* operator new (std::size_t n) { ++gAllocs; if (auto* p = std::malloc (n ? n
 void operator delete (void* p) noexcept { std::free (p); }
 void operator delete (void* p, std::size_t) noexcept { std::free (p); }
 
+TEST_CASE (free_bands_are_independent_filters)
+{
+    const double fs = 48000;
+    auto gainAt = [&] (double f, double low, double centre, double high, int band)
+    {
+        Crossover x;
+        x.set (BandMode::Free, low, high, 0, fs, centre);
+        double s = 0; const int n = 48000;
+        for (int i = 0; i < n; ++i)
+        {
+            float l, m, h;
+            x.process ((float) std::sin (2 * 3.14159265358979 * f * i / fs), l, m, h);
+            if (i > n / 2) s += std::pow (band == 0 ? l : band == 1 ? m : h, 2.0);
+        }
+        return 10 * std::log10 (2 * s / (n / 2));
+    };
+    // low-pass corner: two one-pole sections, 6 dB down at the corner
+    CHECK (std::abs (gainAt (200, 200, 500, 2000, 0) + 6.02) < 0.3, "low band corner");
+    CHECK (std::abs (gainAt (2000, 200, 500, 2000, 2) + 6.02) < 0.3, "high band corner");
+    // moving the mid centre moves only the mid band
+    CHECK (std::abs (gainAt (200, 200, 500, 2000, 0) - gainAt (200, 200, 1500, 2000, 0)) < 1.0e-3, "low unaffected by mid centre");
+    CHECK (std::abs (gainAt (2000, 200, 500, 2000, 2) - gainAt (2000, 200, 1500, 2000, 2)) < 1.0e-3, "high unaffected by mid centre");
+    CHECK (gainAt (1500, 200, 1500, 2000, 1) > gainAt (1500, 200, 300, 2000, 1) + 3.0, "mid band follows its centre");
+    // overlapping bands leave a dip where they cross
+    Crossover x;
+    x.set (BandMode::Free, 120, 1800, 0, fs, 500);
+    std::vector<std::complex<float>> h (1 << 15);
+    for (size_t i = 0; i < h.size(); ++i) { float l, m, hi; x.process (i == 0 ? 1.0f : 0.0f, l, m, hi); h[i] = l + m + hi; }
+    Fft (1 << 15).transform (h.data(), false);
+    double low = 0, mid = -99;
+    for (int k = 1; k < (1 << 14); ++k)
+    {
+        const double f = k * fs / (1 << 15), g = db (std::abs (h[(size_t) k]));
+        if (f > 40 && f < 80) low = std::max (low, g);
+        if (f > 200 && f < 5000) mid = std::max (mid, g);
+    }
+    CHECK (low > -3.0 && mid > -3.0, "bands pass the spectrum overall");
+}
+
 TEST_CASE (crossover_recombines_flat)
 {
     for (double fs : { 44100.0, 96000.0, 192000.0 })
@@ -495,6 +534,8 @@ TEST_CASE (every_parameter_changes_the_output)
         if (s.id == "cab_a_ir" || s.id == "cab_b_ir") continue;     // IR choice is loaded by the host layer
         if (s.id == "comp_rms") { a.compDetector = b.compDetector = 1; }
         if (s.id == "xover_high" || s.id == "xover_low") { a.high.level = b.high.level = 6; }
+        if (s.id == "mid_center") a.bandMode = b.bandMode = 3;      // only the free bands use it
+        if (s.id == "xover_slope") a.bandMode = b.bandMode = 0;     // only the linked crossovers use it
         float& va = s.ref (a);
         float& vb = s.ref (b);
         if (s.kind == ParamKind::Bool) vb = va > 0.5f ? 0.0f : 1.0f;

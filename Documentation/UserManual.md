@@ -47,8 +47,10 @@ The mics and positions are filter-based approximations, not measurements of real
 Loaded IRs have leading silence and any inaudible tail trimmed automatically. The virtual mics are switched off when you load your own IR, because that file already contains its mic placement.
 The response preview shows the cabinet only, without the mic filtering.
 
-### Crossover slope
-12 (default), 24, 48 or 96 dB/oct. 12 gives round, overlapping bands; steeper slopes separate them. Drag L and H sideways to set the crossovers (M slides the whole mid band, so L and H follow it) and up or down for each band level.
+### Bands
+**Free Bands** (the default) are three independent filters in parallel, as on a graphic EQ: a low-pass (L), a band-pass (M) and a high-pass (H). Drag each handle sideways to set its own frequency and up or down for its level; no handle moves another. The bands overlap with gentle 6 to 12 dB/oct slopes, so where two cross the combined response can dip, which the white curve shows. Lower the mid level to carve a dip, and move M to aim it.
+
+**Linked 3 Band / 2 Band** use Linkwitz-Riley crossovers that always add back to a flat response; their slope is 12 (default), 24, 48 or 96 dB/oct. The factory presets use this linked mode.
 
 ### EQ slopes
 High-pass and low-pass bands can be 12, 24, 36 or 48 dB/oct. Slope does not apply to other band types.

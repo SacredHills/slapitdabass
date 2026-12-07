@@ -245,22 +245,28 @@ static void testLevelDrag (PluginProcessor& p, juce::Component& view)
         CHECK (std::abs (q->getValue() - q->getDefaultValue()) < 1.0e-4f, "double-click resets the level");
     }
 
-    // handles also move sideways: L and H set their crossover, M slides both
+    // free bands: every handle moves only its own frequency and level
     auto sideways = [&] (int band, float dx)
     {
-        const float lo = getParam (p, "xover_low"), hi = getParam (p, "xover_high");
+        const char* fid[] = { "xover_low", "mid_center", "xover_high" };
+        float before[3]; for (int i = 0; i < 3; ++i) before[i] = getParam (p, fid[i]);
         const auto from = d.nodePoint (band), to = from.translated (dx, 0.0f);
         d.mouseDown (mouseAt (d, from));
         d.mouseDrag (mouseAt (d, to));
         d.mouseUp (mouseAt (d, to));
-        return std::pair<float, float> { getParam (p, "xover_low") / lo, getParam (p, "xover_high") / hi };
+        std::array<float, 3> ratio;
+        for (int i = 0; i < 3; ++i) ratio[(size_t) i] = getParam (p, fid[i]) / before[i];
+        return ratio;
     };
-    const auto l = sideways (0, -25.0f);
-    CHECK (l.first < 0.95f && std::abs (l.second - 1.0f) < 1.0e-4f, "L moves only the low crossover");
-    const auto h = sideways (2, 25.0f);
-    CHECK (h.second > 1.05f && std::abs (h.first - 1.0f) < 1.0e-4f, "H moves only the high crossover");
-    const auto m = sideways (1, 25.0f);
-    CHECK (m.first > 1.05f && m.second > 1.05f && std::abs (m.first - m.second) < 0.05f, "M slides the whole mid band");
+    CHECK (getParam (p, "band_mode") > 2.5f, "free bands are the default");
+    for (int band = 0; band < 3; ++band)
+        for (float dx : { -25.0f, 25.0f })
+        {
+            const auto r = sideways (band, dx);
+            for (int i = 0; i < 3; ++i)
+                if (i == band) CHECK (dx < 0 ? r[(size_t) i] < 0.97f : r[(size_t) i] > 1.03f, "handle moves its own frequency");
+                else CHECK (std::abs (r[(size_t) i] - 1.0f) < 1.0e-4f, "other bands' frequencies stay put");
+        }
 }
 
 /** Renders the real processor and returns how much the tone differs, ignoring overall level. */

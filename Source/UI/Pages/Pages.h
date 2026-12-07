@@ -148,13 +148,18 @@ class TonePage final : public Page
 public:
     explicit TonePage (PluginProcessor& p)
         : spectrum (p), mode (p.apvts, "band_mode", ""), slope (p.apvts, "xover_slope", ""),
-          lowX (p.apvts, "xover_low", "Low / Mid"), highX (p.apvts, "xover_high", "Mid / High"),
+          lowX (p.apvts, "xover_low", "Low"), midX (p.apvts, "mid_center", "Mid"), highX (p.apvts, "xover_high", "High"), proc (p),
           low (p, "LOW COMPRESSION", colour::low, "low", true), mid (p, "MID DISTORTION", colour::mid, "mid", false),
           high (p, "HIGH DISTORTION", colour::high, "high", false)
     {
-        for (auto* c : std::initializer_list<juce::Component*> { &spectrum, &mode, &slope, &lowX, &highX, &low, &mid, &high }) addAndMakeVisible (c);
+        for (auto* c : std::initializer_list<juce::Component*> { &spectrum, &mode, &slope, &lowX, &midX, &highX, &low, &mid, &high }) addAndMakeVisible (c);
     }
-    void refresh() override { spectrum.refresh(); low.refresh(); }
+    void refresh() override
+    {
+        spectrum.refresh(); low.refresh();
+        const bool free = proc.apvts.getRawParameterValue ("band_mode")->load() > 2.5f;
+        midX.setEnabled (free); slope.setEnabled (! free);
+    }
     void resized() override
     {
         auto r = getLocalBounds();
@@ -164,9 +169,11 @@ public:
         mode.setBounds (row.removeFromLeft (130));
         row.removeFromLeft (8);
         slope.setBounds (row.removeFromLeft (130));
-        highX.setBounds (row.removeFromRight (220));
+        highX.setBounds (row.removeFromRight (170));
         row.removeFromRight (8);
-        lowX.setBounds (row.removeFromRight (220));
+        midX.setBounds (row.removeFromRight (170));
+        row.removeFromRight (8);
+        lowX.setBounds (row.removeFromRight (170));
         r.removeFromTop (8);
         const int w = (r.getWidth() - 16) / 3;
         low.setBounds (r.removeFromLeft (w)); r.removeFromLeft (8);
@@ -176,7 +183,8 @@ public:
 private:
     CrossoverDisplay spectrum;
     Choice mode, slope;
-    NumberBox lowX, highX;
+    NumberBox lowX, midX, highX;
+    PluginProcessor& proc;
     BandModule low, mid, high;
 };
 
