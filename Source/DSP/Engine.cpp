@@ -154,7 +154,10 @@ void Engine::update (const EngineParams& p, int) noexcept
         b.calib.set (DistCalibration::get().gain (choice (q.model), q.drive));
         const bool preserve = i == 0 && flag (p.lowCleanPreserve);
         b.wetOn.set (flag (q.distOn) && ! preserve ? 1.0f : 0.0f);
-        const DistSettings ds { choice (q.model), q.drive, q.character, q.bias, q.tone };
+        // the clipping stages of the mid and high bands do not see the lowest notes: those stay clean in the
+        // low band, and clipping them only adds intermodulation mud
+        const float lowCut = i == 0 || choice (p.bandMode) != 0 ? 0.0f : (i == 1 ? 100.0f : 250.0f);
+        const DistSettings ds { choice (q.model), q.drive, q.character, q.bias, q.tone, lowCut };
         for (auto& d : b.dist) d.set (ds);
         b.comp.set (toComp (q.comp));
 

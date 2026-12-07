@@ -14,6 +14,7 @@ struct DistSettings
     float character = 0.5f;  // 0..1, model specific
     float bias = 0.0f;       // -1..1
     float tone = 0.6f;       // 0..1
+    float inputLowCutHz = 0.0f;   // keeps low-note fundamentals out of the clipping stages (0 = off)
 };
 
 /** One channel of the nonlinear engine. Runs at the (over)sampled rate. */
@@ -39,12 +40,13 @@ public:
         t1.reset(); t2.reset(); env.reset(); dc.reset(); toneLp.reset(); octLp.reset(); preEmph.reset(); postEmph.reset(); tight.reset();
         a1.reset(); h1.reset(); c1.reset(); r1.reset();
         slewState = 0;
-        t3.reset(); t1b.reset(); t2b.reset(); sagEnv.reset(); cHp1.reset(); cHp2.reset(); iLp1.reset(); iLp2.reset(); hiHp.reset(); hiHp2.reset(); a2.reset(); c2.reset();
+        inHp1.reset(); inHp2.reset(); t3.reset(); t1b.reset(); t2b.reset(); sagEnv.reset(); cHp1.reset(); cHp2.reset(); iLp1.reset(); iLp2.reset(); hiHp.reset(); hiHp2.reset(); a2.reset(); c2.reset();
     }
 
     void set (const DistSettings& s) noexcept
     {
         st = s;
+        if (s.inputLowCutHz > 1.0f) { inHp1.set (s.inputLowCutHz, fs); inHp2.set (s.inputLowCutHz, fs); }
         model = (DistModel) std::clamp (s.model, 0, kNumDistModels - 1);
         const float d = std::clamp (s.drive, 0.0f, 1.0f);
         preGain = dbToGain (d * 42.0f);
@@ -57,6 +59,7 @@ public:
 
     float process (float x) noexcept
     {
+        if (st.inputLowCutHz > 1.0f) { x -= inHp1.lp (x); x -= inHp2.lp (x); }
         float y = shape (x);
         y = dc.hp (y);
         return toneLp.lp (y);
@@ -80,10 +83,16 @@ private:
             }
             case DistModel::SolidState:
             {
-                // Op-amp stage: finite slew rate, then near-hard rails.
-                const float target = std::clamp (x * g * 1.5f + bias * 0.4f, -1.6f, 1.6f);
-                slewState += std::clamp (target - slewState, -slewStep, slewStep);
-                return h1.process (slewState * 1.15) * 0.8f;
+                // Two op-amp stages: a softer first stage with finite slew rate, then a harder second
+                // stage with a soft knee, filtered in between. The gain is shared out so a cranked drive
+                // saturates progressively instead of squaring the signal off at once.
+                const float dr = st.drive;
+                const float t0 = std::clamp (x * (1.0f + 6.0f * dr) + bias * 0.3f, -1.6f, 1.6f);
+                slewState += std::clamp (t0 - slewState, -slewStep, slewStep);
+                const float s1 = a1.process (slewState * 1.4f);
+                const float b = iLp1.lp (s1 - cHp1.lp (s1));
+                const float s2 = c2.process (b * (1.2f + 3.0f * dr));
+                return (s2 * 0.75f + s1 * 0.3f) * 0.85f;
             }
             case DistModel::ValveStack:
             {
@@ -118,10 +127,13 @@ private:
             }
             case DistModel::WarmSaturation:
             {
-                // Gentle symmetric saturation with an added even-order term that follows level.
-                const float u = x * g * (0.45f + 0.5f * ch) + bias * 0.4f;
-                const float y = c1.process (u);
-                return (y + (0.25f * ch + 0.1f) * (y * y - 0.25f)) * 0.85f;
+                // Two gentle saturating stages with an asymmetric bias (even harmonics without a DC term),
+                // smoothed between the stages.
+                const float dr = st.drive;
+                const float off = 0.18f + 0.4f * bias;
+                const float s1 = a1.process (x * (1.0f + 10.0f * dr) * (0.7f + 0.6f * ch) + off) - std::tanh (off);
+                const float s2 = c1.process (iLp1.lp (s1 - cHp1.lp (s1)) * (1.0f + 3.5f * dr));
+                return (s2 * 0.8f + s1 * 0.2f) * 0.85f;
             }
             case DistModel::OctaveGrit:
             {
@@ -133,14 +145,16 @@ private:
             case DistModel::ModernMetal:
             default:
             {
-                // Level-dependent low cut keeps palm mutes tight, then pre-emphasis,
-                // asymmetric first clip and a hard second clip.
+                // Level-dependent low cut keeps palm mutes tight (bounded, so a loud note keeps its
+                // fundamental), then pre-emphasis, asymmetric first clip and a softer-knee second clip.
+                // The drive is shared between the two stages instead of multiplying (it was up to 50 dB).
+                const float dr = st.drive;
                 const float e = env.process (x);
                 const float low = tight.lp (x);
-                const float in = x - low * std::clamp (e * 3.0f, 0.0f, 0.85f);
+                const float in = x - low * std::clamp (e * 2.0f, 0.0f, 0.5f);
                 const float pre = preEmph.process (in);
-                const float s1 = a1.process (pre * std::sqrt (g) * 2.0f + 0.25f + bias * 0.6f) - 0.2449f;
-                const float s2 = h1.process (s1 * std::sqrt (g) * 1.8f + 0.3f);
+                const float s1 = a1.process (pre * (1.5f + 8.0f * dr) + 0.25f + bias * 0.6f) - 0.2449f;
+                const float s2 = c2.process (s1 * (1.3f + 3.5f * dr) + 0.1f);
                 // some of the softer first stage stays audible for note definition and even harmonics
                 return postEmph.process (s2 * 0.72f + s1 * 0.4f) * 0.75f;
             }
@@ -154,7 +168,7 @@ private:
     float preGain = 1.0f, slewState = 0, slewStep = 1.0f;
     TriodeStage t1, t2;
     Envelope env;
-    OnePole octLp, dc, toneLp, tight;
+    OnePole octLp, dc, toneLp, tight, inHp1, inHp2;
     Biquad preEmph, postEmph;
     Adaa<TanhShape> a1, a2;
     Adaa<CubicShape> c2;

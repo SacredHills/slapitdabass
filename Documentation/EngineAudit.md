@@ -33,6 +33,12 @@ Inspired by the publicly documented workflow of multiband bass processors; nothi
 * Test: the fundamental must remain the strongest component for every model (except Octave Grit) at drives 0.5, 0.8
   and 1.0 and levels of -35, -25 and -15 dBFS.
 
+## Second pass: Solid State, Warm Saturation, Modern Metal
+Listening found these breaking up too. Causes: drive stages multiplied (Modern Metal reached about 50 dB, Solid State 45 dB), no filtering between
+stages, and the mid band feeding low-note fundamentals into hard clippers (a two-tone test showed intermodulation 10 to 26 dB above the harmonics).
+Fixes: gain shared across two filtered stages, Warm Saturation without a DC-producing even term, a bounded tight filter in Modern Metal, and a
+100 Hz (mid) and 250 Hz (high) input low cut ahead of the clipping stages in free-band mode. Presets re-levelled.
+
 ## Plan
 1. Listening renders (loudness matched, real DI): clean low plus distorted mid; plus distorted high; old vs new
    architectures; crossover frequencies; cabinet IRs; oversampling 1x, 4x, 8x.
