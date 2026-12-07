@@ -23,7 +23,6 @@ void Engine::prepare (double sampleRate, int)
     fadeLen = std::max (1, (int) (0.004 * fs));
     DistCalibration::get();                // build shared tables before the audio thread needs them
     TriodeTable::get();
-    AmpCalibration::get();
 
     gate.prepare (fs);
     for (auto& p : pitch) p.prepare (fs);
@@ -34,15 +33,14 @@ void Engine::prepare (double sampleRate, int)
         for (auto& o : b.os) o.prepare();
         for (auto* s : { &b.level, &b.blend, &b.distOut, &b.calib, &b.wetOn }) s->reset (fs, 20);
     }
-    for (auto& o : ampOs) o.prepare();
     for (auto& o : satOs) o.prepare();
     cab.prepare (fs);
     eq.prepare (fs);
     masterComp.prepare (fs);
     limiter.prepare (fs);
-    for (auto* arr : { &lowDelay, &diDelay, &bypassDelay, &pickDelay, &ampBypassDelay })
+    for (auto* arr : { &lowDelay, &diDelay, &bypassDelay, &pickDelay })
         for (auto& d : *arr) d.prepare (kMaxLatency);
-    for (auto* s : { &inGain, &outGain, &bandFizz, &di, &bypassMix, &ampWet, &includeLow, &satWet, &width, &pickAmt })
+    for (auto* s : { &inGain, &outGain, &bandFizz, &di, &bypassMix, &includeLow, &satWet, &width, &pickAmt })
         s->reset (fs, 20);
     for (int c = 0; c < kMaxChannels; ++c)
     {
@@ -69,14 +67,12 @@ void Engine::reset() noexcept
         for (auto& o : b.os) o.reset();
         for (auto* a : { &b.eqLow, &b.eqMid, &b.eqHigh }) for (auto& f : *a) f.reset();
     }
-    for (auto& a : amp) a.reset();
     for (auto& s : sat) s.reset();
-    for (auto& o : ampOs) o.reset();
     for (auto& o : satOs) o.reset();
     eq.reset(); masterComp.reset(); limiter.reset();
     for (auto* a : { &subCut, &subShelf, &subLp, &midExciterHp, &pickHp1, &pickHp2, &mrHp, &mrMud, &mrBite, &mrAir, &fizzShelf })
         for (auto& f : *a) f.reset();
-    for (auto* a : { &lowDelay, &diDelay, &bypassDelay, &pickDelay, &ampBypassDelay }) for (auto& d : *a) d.reset();
+    for (auto* a : { &lowDelay, &diDelay, &bypassDelay, &pickDelay }) for (auto& d : *a) d.reset();
     fadeOut = fadeIn = 0;
 }
 
@@ -84,13 +80,13 @@ int Engine::latencyFor (const EngineParams& p) const noexcept
 {
     const int os = Oversampler::latencyFor (std::clamp (choice (p.oversampling), 0, 4));
     const int pitchLat = choice (p.transpose) != 0 ? (int) std::lround (0.035 * fs) : 0;
-    return pitchLat + 3 * os + limiter.latency();
+    return pitchLat + 2 * os + limiter.latency();
 }
 
 bool Engine::topologyDiffers (const EngineParams& a, const EngineParams& b) const noexcept
 {
     return choice (a.oversampling) != choice (b.oversampling) || choice (a.bandMode) != choice (b.bandMode)
-        || choice (a.xoverSlope) != choice (b.xoverSlope) || choice (a.ampModel) != choice (b.ampModel)
+        || choice (a.xoverSlope) != choice (b.xoverSlope)
         || choice (a.low.model) != choice (b.low.model) || choice (a.mid.model) != choice (b.mid.model)
         || choice (a.high.model) != choice (b.high.model)
         || (choice (a.transpose) != 0) != (choice (b.transpose) != 0);
@@ -109,9 +105,7 @@ void Engine::applyTopology (const EngineParams& p) noexcept
         }
     for (int c = 0; c < kMaxChannels; ++c)
     {
-        ampOs[(size_t) c].setStages (stages);
         satOs[(size_t) c].setStages (stages);
-        amp[(size_t) c].prepare (osRate);
         sat[(size_t) c].prepare (osRate);
     }
     for (auto& x : xover) x.reset();
@@ -120,11 +114,10 @@ void Engine::applyTopology (const EngineParams& p) noexcept
     for (int c = 0; c < kMaxChannels; ++c)
     {
         const auto i = (size_t) c;
-        lowDelay[i].setDelay (os);                      // matches the amplifier path
-        ampBypassDelay[i].setDelay (os);
-        pickDelay[i].setDelay (2 * os);                 // band + amp oversampling
-        diDelay[i].setDelay (pitchLat + 3 * os);
-        bypassDelay[i].setDelay (pitchLat + 3 * os + limiter.latency());
+        lowDelay[i].setDelay (0);                       // the cabinet adds no latency
+        pickDelay[i].setDelay (os);                     // band oversampling
+        diDelay[i].setDelay (pitchLat + 2 * os);
+        bypassDelay[i].setDelay (pitchLat + 2 * os + limiter.latency());
     }
 }
 
@@ -170,10 +163,7 @@ void Engine::update (const EngineParams& p, int) noexcept
         }
     }
 
-    const AmpSettings as { choice (p.ampModel), p.ampGain, p.ampBass, p.ampMid, p.ampTreble, p.ampPresence, p.ampMaster, p.ampCharacter };
-    for (auto& a : amp) a.set (as);
-    ampWet.set (flag (p.ampOn) ? 1.0f : 0.0f);
-    includeLow.set (flag (p.ampIncludeLow) ? 1.0f : 0.0f);
+    includeLow.set (flag (p.cabIncludeLow) ? 1.0f : 0.0f);
 
     CabSettings cs;
     cs.on = flag (p.cabOn); cs.blend = p.cabBlend; cs.lowCutHz = p.cabLowCut; cs.highCutHz = p.cabHighCut; cs.outputDb = p.cabOutput;
@@ -265,11 +255,11 @@ void Engine::processChunk (float* const* ch, int numCh, int n) noexcept
         cur = next;
         applyTopology (cur);
         update (cur, n);
-        for (auto* s : { &inGain, &outGain, &bandFizz, &di, &bypassMix, &ampWet, &includeLow, &satWet, &width, &pickAmt })
+        for (auto* s : { &inGain, &outGain, &bandFizz, &di, &bypassMix, &includeLow, &satWet, &width, &pickAmt })
             s->snap (0);
         inGain.snap (dbToGain (cur.inputGain)); outGain.snap (dbToGain (cur.outputGain));
         bandFizz.snap (cur.fizzAmount); di.snap (cur.parallelDi); bypassMix.snap (flag (cur.bypass) ? 1.0f : 0.0f);
-        ampWet.snap (flag (cur.ampOn) ? 1.0f : 0.0f); includeLow.snap (flag (cur.ampIncludeLow) ? 1.0f : 0.0f);
+        includeLow.snap (flag (cur.cabIncludeLow) ? 1.0f : 0.0f);
         satWet.snap (cur.satAmount > 0.001f ? 1.0f : 0.0f); width.snap (cur.width); pickAmt.snap (cur.pickAttack);
         const BandParams* bp[3] = { &cur.low, &cur.mid, &cur.high };
         const bool anySolo = flag (cur.low.solo) || flag (cur.mid.solo) || flag (cur.high.solo);
@@ -293,7 +283,7 @@ void Engine::processChunk (float* const* ch, int numCh, int n) noexcept
     if (fadeOut > 0)
     {
         // keep the old topology until the fade completes
-        p.oversampling = cur.oversampling; p.bandMode = cur.bandMode; p.xoverSlope = cur.xoverSlope; p.ampModel = cur.ampModel;
+        p.oversampling = cur.oversampling; p.bandMode = cur.bandMode; p.xoverSlope = cur.xoverSlope;
         p.low.model = cur.low.model; p.mid.model = cur.mid.model; p.high.model = cur.high.model; p.transpose = cur.transpose;
     }
     cur = p;
@@ -399,24 +389,6 @@ void Engine::processChunk (float* const* ch, int numCh, int n) noexcept
             distP[k][i] = midP[k][i] * gm + highP[k][i] * gh + low * inc;
             lowP[k][i] = lowDelay[k].process (low * (1.0f - inc));
         }
-    }
-
-    // --- amplifier ---
-    std::array<float, kChunk> wet;
-    for (int i = 0; i < n; ++i) wet[(size_t) i] = ampWet.next();
-    for (int c = 0; c < numCh; ++c)
-    {
-        const auto k = (size_t) c;
-        std::array<float, kChunk> clean;
-        for (int i = 0; i < n; ++i) clean[(size_t) i] = ampBypassDelay[k].process (distP[k][i]);
-        float* up = ampOs[k].upsample (distP[k], n);
-        if (flag (cur.ampOn) || wet[0] > 0.0f)
-            {
-            const float level = AmpCalibration::get().gain (choice (cur.ampModel), cur.ampGain);
-            for (int i = 0; i < n * ampOs[k].factor(); ++i) up[i] = amp[k].process (up[i]) * level;
-        }
-        ampOs[k].downsample (distP[k], n);
-        for (int i = 0; i < n; ++i) distP[k][i] = clean[(size_t) i] + wet[(size_t) i] * (distP[k][i] - clean[(size_t) i]);
     }
 
     // --- cabinet (distorted path only), then add the clean low end back ---

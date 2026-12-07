@@ -15,7 +15,7 @@ It is reported to the host and updated when settings change.
 | 8x | 246 | 5.12 | ~28 % |
 | 16x | 249 | 5.19 | ~48 % |
 
-There are three oversampled stages in series (bands, amplifier, final saturation). Disabled stages keep their
+There are three oversampled stages in series (bands, final saturation). Disabled stages keep their
 delay, so switching them does not change timing.
 
 ## Bands
@@ -46,10 +46,9 @@ that interaction is part of the sound and should be checked by ear.
 | Octave Grit | -28 | -44 | -61 | -89 | -89 |
 
 The 5 kHz case is a stress test (bass fundamentals are far lower), but Solid State
-benefits clearly from 8x. This measurement covers the distortion models alone, not the amplifiers.
+benefits clearly from 8x. This measurement covers the distortion models.
 
 ## Nonlinear modelling
-- **Modern Grind amplifier clipper**: RC node with anti-parallel diodes, trapezoidal integration, damped Newton.
 - **Tube stages**: Koren 12AX7 equation solved against the plate load line (tabulated), plus grid-blocking and
   cathode-bias dynamics.
 - **Tube Growl tone stack**: symbolic analysis of the passive network, bilinear transform.

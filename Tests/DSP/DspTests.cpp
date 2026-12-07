@@ -225,35 +225,6 @@ TEST_CASE (distortion_models_are_distinct_and_level_dependent)
         }
 }
 
-TEST_CASE (amplifiers_are_distinct)
-{
-    const double fs = 192000;
-    std::vector<std::vector<double>> sig;
-    for (int m = 0; m < 4; ++m)
-    {
-        std::vector<double> s;
-        for (double f : { 80.0, 400.0, 2000.0 })
-        {
-            auto a = std::make_unique<Amplifier>();
-            a->prepare (fs);
-            a->set ({ m, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f });
-            std::vector<float> y;
-            for (float x : sine (f, fs, 96000, 0.2)) y.push_back (a->process (x));
-            for (float v : y) CHECK (std::isfinite (v) && std::abs (v) < 10.0f, "amp %d unstable", m);
-            const double f1 = toneAmplitude (y, f, fs, 48000);
-            s.push_back (db (f1)); s.push_back (toneAmplitude (y, 2 * f, fs, 48000) / f1 * 20); s.push_back (toneAmplitude (y, 3 * f, fs, 48000) / f1 * 20);
-        }
-        std::printf ("    %-17s 80Hz %6.1f dB  400Hz %6.1f dB  2kHz %6.1f dB\n", ampModelNames()[(size_t) m].c_str(), s[0], s[3], s[6]);
-        sig.push_back (s);
-    }
-    for (size_t a = 0; a < 4; ++a)
-        for (size_t b = a + 1; b < 4; ++b)
-        {
-            double d = 0; for (size_t i = 0; i < sig[a].size(); ++i) d += std::abs (sig[a][i] - sig[b][i]);
-            CHECK (d > 3.0, "amps %zu and %zu too similar (%.2f)", a, b, d);
-        }
-}
-
 /** Energy of non-harmonic components relative to the fundamental, for a 5 kHz tone. */
 static double aliasDb (int model, int stages)
 {
@@ -637,7 +608,7 @@ TEST_CASE (no_allocation_in_process)
     const long before = gAllocs.load();
     for (int i = 0; i < 20; ++i)
     {
-        p.oversampling = (float) (i / 4); p.mid.model = (float) (i % kNumDistModels); p.ampModel = (float) (i % 4); p.transpose = (float) (i % 3);
+        p.oversampling = (float) (i / 4); p.mid.model = (float) (i % kNumDistModels); p.transpose = (float) (i % 3);
         r.engine->setParams (p);
         r.engine->process (ch, 2, 4096);
     }

@@ -67,9 +67,6 @@ MainView::MainView (PluginProcessor& p)
     gateLight.setFont (font (11.0f, true));
 
     pages.add (new TonePage (proc));
-    auto* amp = new AmpPage (proc);
-    amp->parameterValue = [this] { return proc.apvts.getRawParameterValue ("amp_model")->load(); };
-    pages.add (amp);
     pages.add (new CabPage (proc));
     pages.add (new EqPage (proc));
     pages.add (new BandsPage (proc));
@@ -77,8 +74,8 @@ MainView::MainView (PluginProcessor& p)
     pages.add (new ToolsPage (proc));
     for (auto* pg : pages) addChildComponent (pg);
 
-    const char* names[] = { "TONE", "AMP", "CAB", "EQ", "ADVANCED" };
-    for (int i = 0; i < 5; ++i)
+    const char* names[] = { "TONE", "CAB", "EQ", "ADVANCED" };
+    for (int i = 0; i < 4; ++i)
     {
         auto* t = tabs.add (new juce::TextButton (names[i]));
         t->onClick = [this, i] { showPage (i); };
@@ -88,7 +85,7 @@ MainView::MainView (PluginProcessor& p)
     for (int i = 0; i < 3; ++i)
     {
         auto* t = subTabs.add (new juce::TextButton (advanced[i]));
-        t->onClick = [this, i] { showPage (4 + i); };
+        t->onClick = [this, i] { showPage (3 + i); };
         addChildComponent (t);
     }
     addChildComponent (browser);
@@ -104,11 +101,11 @@ void MainView::showPage (int index)
 {
     page = juce::jlimit (0, pages.size() - 1, index);
     for (int i = 0; i < pages.size(); ++i) pages[i]->setVisible (i == page);
-    for (int i = 0; i < tabs.size(); ++i) tabs[i]->setToggleState (i == std::min (page, 4), juce::dontSendNotification);
+    for (int i = 0; i < tabs.size(); ++i) tabs[i]->setToggleState (i == std::min (page, 3), juce::dontSendNotification);
     for (int i = 0; i < subTabs.size(); ++i)
     {
-        subTabs[i]->setVisible (page >= 4);
-        subTabs[i]->setToggleState (page == 4 + i, juce::dontSendNotification);
+        subTabs[i]->setVisible (page >= 3);
+        subTabs[i]->setToggleState (page == 3 + i, juce::dontSendNotification);
     }
     resized();
     pages[page]->refresh();
@@ -191,7 +188,7 @@ void MainView::resized()
 
     auto centre = juce::Rectangle<int> (8, 166, kWidth - 16, kHeight - 174);
     const auto whole = centre;
-    if (page >= 4)
+    if (page >= 3)
     {
         auto row = centre.removeFromTop (24);
         for (auto* t : subTabs) t->setBounds (row.removeFromLeft (140).reduced (2, 0));

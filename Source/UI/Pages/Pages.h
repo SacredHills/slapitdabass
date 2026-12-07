@@ -190,55 +190,6 @@ private:
     BandModule low, mid, high;
 };
 
-class AmpPage final : public Page
-{
-public:
-    explicit AmpPage (PluginProcessor& p)
-        : model (p.apvts, "amp_model"), power (p.apvts, "amp_on", "AMP ON"), includeLow (p.apvts, "amp_low", "LOW BAND THROUGH AMP")
-    {
-        const std::pair<const char*, const char*> ids[] = { { "amp_gain", "GAIN" }, { "amp_bass", "BASS" }, { "amp_mid", "MID" }, { "amp_treble", "TREBLE" },
-                                                            { "amp_presence", "PRESENCE" }, { "amp_character", "CHARACTER" }, { "amp_master", "MASTER" } };
-        for (const auto& [id, name] : ids) addAndMakeVisible (knobs.add (new Knob (p.apvts, id, name)));
-        for (auto* c : std::initializer_list<juce::Component*> { &model, &power, &includeLow }) addAndMakeVisible (c);
-    }
-    void paint (juce::Graphics& g) override
-    {
-        // a plain original faceplate
-        const auto face = getLocalBounds().withSizeKeepingCentre (getWidth(), 300).toFloat();
-        g.setColour (colour::panel);
-        g.fillRoundedRectangle (face, 8.0f);
-        g.setColour (colour::panelEdge);
-        g.drawRoundedRectangle (face.reduced (0.5f), 8.0f, 1.5f);
-        g.setColour (colour::accent);
-        g.fillRect (face.getX() + 24, face.getY() + 76, face.getWidth() - 48, 2.0f);
-        g.setColour (colour::text);
-        g.setFont (font (24.0f, true));
-        g.drawText (ampModelNames()[(size_t) juce::jlimit (0, 3, current)], face.withHeight (76), juce::Justification::centred);
-    }
-    void refresh() override
-    {
-        const int now = juce::roundToInt (parameterValue());
-        if (now != current) { current = now; repaint(); }
-    }
-    void resized() override
-    {
-        auto face = getLocalBounds().withSizeKeepingCentre (getWidth(), 300);
-        model.setBounds (face.getX(), face.getY() - 52, face.getWidth(), 36);
-        auto row = face.reduced (20).withTrimmedTop (84).removeFromTop (130);
-        const int w = row.getWidth() / knobs.size();
-        for (auto* k : knobs) k->setBounds (row.removeFromLeft (w));
-        auto buttons = face.reduced (24).removeFromBottom (30);
-        power.setBounds (buttons.removeFromLeft (120));
-        includeLow.setBounds (buttons.removeFromRight (220));
-    }
-    std::function<float()> parameterValue = [] { return 0.0f; };
-private:
-    ChoiceButtons model;
-    Toggle power, includeLow;
-    juce::OwnedArray<Knob> knobs;
-    int current = 0;
-};
-
 class BandsPage final : public Page
 {
 public:
@@ -255,7 +206,7 @@ public:
             section (p, t + " compressor", { b + "_comp_on:Comp On", b + "_comp_thresh:Thresh", b + "_comp_ratio:Ratio", b + "_comp_attack:Attack",
                                              b + "_comp_release:Release", b + "_comp_knee:Knee", b + "_comp_makeup:Makeup", b + "_comp_mix:Mix" }, cols[i], 4);
         }
-        section (p, "Low-end engine", { "low_preserve:Clean Low", "amp_low:Low Via Amp", "sub_cut:Sub Cut", "sub_enhance:Enhance", "low_transient:Transient" }, colour::low);
+        section (p, "Low-end engine", { "low_preserve:Clean Low", "sub_cut:Sub Cut", "sub_enhance:Enhance", "low_transient:Transient" }, colour::low);
         section (p, "Mid harmonics", { "mid_harmonics:Harmonics" }, colour::mid);
         section (p, "Attack and fizz", { "pick_attack:Pick", "fizz_amount:Fizz Ctrl", "fizz_freq:Fizz Freq" }, colour::high);
     }
@@ -386,7 +337,7 @@ public:
     {
         addAndMakeVisible (a);
         addAndMakeVisible (b);
-        section (p, "Mix", { "cab_on:Cab On", "amp_low:Low Via Cab", "cab_blend:A / B", "cab_lowcut:Low Cut", "cab_highcut:High Cut", "cab_output:Level" });
+        section (p, "Mix", { "cab_on:Cab On", "cab_low:Low Via Cab", "cab_blend:A / B", "cab_lowcut:Low Cut", "cab_highcut:High Cut", "cab_output:Level" });
         addAndMakeVisible (response);
     }
     void refresh() override

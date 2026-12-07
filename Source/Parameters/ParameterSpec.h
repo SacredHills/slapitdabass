@@ -23,12 +23,6 @@ inline const std::vector<std::string>& distModelNames()
     static const std::vector<std::string> n { "Tube", "Solid State", "Modern Metal", "Warm Saturation", "Octave Grit", "Valve Stack", "Hi-Gain Stack" };
     return n;
 }
-inline const std::vector<std::string>& ampModelNames()
-{
-    static const std::vector<std::string> n { "Modern Grind", "Tube Growl", "Solid State Fury", "Nuclear Fuzz" };
-    return n;
-}
-
 inline std::vector<ParamSpec> buildParameterSpecs()
 {
     std::vector<ParamSpec> v;
@@ -112,16 +106,7 @@ inline std::vector<ParamSpec> buildParameterSpecs()
     F ("fizz_freq", "Fizz Frequency", 2000, 10000, "Hz", R (fizzFreq), 4500);
     F ("pick_attack", "Pick Attack", 0, 1, "", R (pickAttack));
 
-    B ("amp_on", "Amp", R (ampOn));
-    C ("amp_model", "Amp Model", ampModelNames(), R (ampModel));
-    F ("amp_gain", "Amp Gain", 0, 1, "", R (ampGain));
-    F ("amp_bass", "Amp Bass", 0, 1, "", R (ampBass));
-    F ("amp_mid", "Amp Mid", 0, 1, "", R (ampMid));
-    F ("amp_treble", "Amp Treble", 0, 1, "", R (ampTreble));
-    F ("amp_presence", "Amp Presence", 0, 1, "", R (ampPresence));
-    F ("amp_master", "Amp Master", 0, 1, "", R (ampMaster));
-    F ("amp_character", "Amp Character", 0, 1, "", R (ampCharacter));
-    B ("amp_low", "Low Band Through Amp/Cab", R (ampIncludeLow));
+    B ("cab_low", "Low Band Through Cab", R (cabIncludeLow));
 
     B ("cab_on", "Cabinet", R (cabOn));
     F ("cab_blend", "Cab Blend", 0, 1, "", R (cabBlend));

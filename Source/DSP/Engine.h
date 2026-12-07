@@ -1,5 +1,4 @@
 #pragma once
-#include "Amplifiers/Amplifier.h"
 #include "Analysis/SampleFifo.h"
 #include "Cabinet/CabinetSection.h"
 #include "Common/Oversampler.h"
@@ -70,8 +69,7 @@ private:
     TransientShaper transient, lowTransientShaper;
     std::array<Crossover, kMaxChannels> xover;
     std::array<BandState, 3> bands;
-    std::array<Amplifier, kMaxChannels> amp;
-    std::array<Oversampler, kMaxChannels> ampOs, satOs;
+    std::array<Oversampler, kMaxChannels> satOs;
     std::array<FinalSaturation, kMaxChannels> sat;
     CabinetSection cab;
     Equalizer eq;
@@ -84,9 +82,9 @@ private:
     std::array<Envelope, kMaxChannels> fizzEnv, fizzBroad, subEnv, pickFast, pickSlow;
     std::array<OnePole, kMaxChannels> subOctaveLp, sideHp, sideAp;
 
-    std::array<Delay, kMaxChannels> lowDelay, diDelay, bypassDelay, pickDelay, ampBypassDelay;
+    std::array<Delay, kMaxChannels> lowDelay, diDelay, bypassDelay, pickDelay;
 
-    Smoothed inGain, outGain, bandFizz, di, bypassMix, ampWet, includeLow, satWet, width, pickAmt;
+    Smoothed inGain, outGain, bandFizz, di, bypassMix, includeLow, satWet, width, pickAmt;
     Buffer lowBuf {}, midBuf {}, highBuf {}, distBuf {}, rawDi {}, rawBypass {}, pickBuf {};
 };
 } // namespace sidb

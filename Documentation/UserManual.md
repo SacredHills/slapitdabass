@@ -7,7 +7,7 @@ Input trim -> gate -> transpose -> transient shaper -> crossover ->
 - **Mid**: compressor, distortion, 3-band EQ, harmonics
 - **High**: compressor, distortion, 3-band EQ, dynamic fizz control
 
-Mid and high go through the amplifier and cabinet. The low band bypasses both unless **Low Via Amp** is on.
+Mid and high go through the cabinet. The low band bypasses it unless **Low Via Cab** is on.
 Then: pick-attack layer -> 8-band EQ -> compressor -> final saturation -> mix-ready EQ -> parallel DI ->
 width -> output trim -> limiter.
 
@@ -27,7 +27,6 @@ The top strip is always visible: input, gate, transpose, limiter ceiling and out
 | Tab | What is there |
 |---|---|
 | Tone | Spectrum (grey = input, orange = output), crossovers, and one big module each for low compression, mid distortion and high distortion |
-| Amp | The four amp models and the amp controls |
 | Cab | Two cabinets with virtual microphones, WAV IR import, blend, cuts and response preview |
 | EQ | Eight bands (bell, shelves, pass, notch); drag nodes, mouse wheel for Q; slopes; dynamic mode |
 | Advanced > Bands | Every per-band drive, EQ and compressor control, low-end engine, pick and fizz |
@@ -54,16 +53,8 @@ Three independent filters run in parallel, as on a graphic EQ: a low-pass (L), a
 High-pass and low-pass bands can be 12, 24, 36 or 48 dB/oct. Slope does not apply to other band types.
 
 ### Distortion models
-Tube, Solid State, Modern Metal, Warm Saturation, Octave Grit.
+Tube, Solid State, Modern Metal, Warm Saturation, Octave Grit, Valve Stack, Hi-Gain Stack.
 **Character** does something different on each (for example second-stage amount on Tube, rectified-branch amount on Octave Grit). **Bias** shifts the operating point.
-
-### Amplifiers
-- **Modern Grind**: clean low-mids in parallel with a tight diode-clipped upper path. Character moves the tight filter.
-- **Tube Growl**: two triode stages, passive tone stack, push-pull output with supply sag. Character sets sag and low-mid push.
-- **Solid State Fury**: mid-focused op-amp gain and hard-railed output. Character moves the mid focus.
-- **Nuclear Fuzz**: sustainer, rectified octave, two saturating stages. Treble is a low/high blend. Character adds octave.
-
-On Tube Growl, Bass/Mid/Treble interact like a passive stack, so flat is not at 12 o'clock.
 
 ### Dynamic EQ
 Turn on **Dynamic** for a bell or shelf. **Dyn Range** is the extra gain applied when the signal around that

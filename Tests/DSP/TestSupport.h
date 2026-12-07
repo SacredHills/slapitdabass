@@ -139,7 +139,7 @@ inline EngineParams neutralParams()
     EngineParams p;
     p.low.distOn = p.mid.distOn = p.high.distOn = 0;
     p.low.comp.on = 0; p.high.level = 0;
-    p.bandMode = 1; p.fizzAmount = 0; p.ampOn = 0; p.cabOn = 0; p.limiterOn = 0; p.subCut = 15; p.width = 1; p.oversampling = 0;
+    p.bandMode = 1; p.fizzAmount = 0; p.cabOn = 0; p.limiterOn = 0; p.subCut = 15; p.width = 1; p.oversampling = 0;
     return p;
 }
 } // namespace test

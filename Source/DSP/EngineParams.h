@@ -43,8 +43,7 @@ struct EngineParams
     // mid / high extras
     float midHarmonics = 0, fizzAmount = 0.3f, fizzFreq = 4500, pickAttack = 0;
     // amplifier
-    float ampOn = 1, ampModel = 0, ampGain = 0.45f, ampBass = 0.5f, ampMid = 0.5f, ampTreble = 0.5f,
-          ampPresence = 0.5f, ampMaster = 0.5f, ampCharacter = 0.5f, ampIncludeLow = 0;
+    float cabIncludeLow = 0;
     // cabinet
     float cabOn = 1, cabBlend = 0, cabLowCut = 30, cabHighCut = 10000, cabOutput = 0;
     CabSlotParams cabA, cabB { 1, 0, 0, 0.3f, 0.2f, 0, 0 };

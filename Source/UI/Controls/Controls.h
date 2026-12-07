@@ -21,7 +21,7 @@ inline juce::String tooltipFor (const ParamSpec& s)
         { "band_mode", "Free bands: independent low, mid and high filters; or one full band." }, { "low_preserve", "Keeps the low band free of saturation." },
         { "sub_cut", "High-pass on the low band to save headroom." }, { "pick_attack", "Adds pick transients taken before distortion." },
         { "fizz_amount", "Dynamically tames harsh distortion highs while letting attacks through." },
-        { "amp_low", "Sends the low band through the amp and cabinet too." }, { "parallel_di", "Blends the unprocessed DI back in, time-aligned." },
+        { "cab_low", "Sends the low band through the cabinet too." }, { "parallel_di", "Blends the unprocessed DI back in, time-aligned." },
         { "mix_ready", "Fixed EQ that makes room in a dense mix. It does not replace mixing." },
         { "width", "Widens only content above Mono Below. 100% = unchanged." },
         { "cab_a_pan", "Pans mic A (stereo only)." }, { "cab_b_pan", "Pans mic B (stereo only)." } };
