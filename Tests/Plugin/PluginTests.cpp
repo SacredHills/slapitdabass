@@ -258,8 +258,8 @@ static void testLevelDrag (PluginProcessor& p, juce::Component& view)
         for (int i = 0; i < 3; ++i) ratio[(size_t) i] = getParam (p, fid[i]) / before[i];
         return ratio;
     };
-    { PluginProcessor fresh; CHECK (getParam (fresh, "band_mode") > 2.5f, "free bands are the default"); }
-    CHECK (getParam (p, "band_mode") > 2.5f, "free bands selected for the drag test");
+    { PluginProcessor fresh; CHECK (getParam (fresh, "band_mode") < 0.5f, "free bands are the default"); }
+    CHECK (getParam (p, "band_mode") < 0.5f, "presets use free bands");
     for (int band = 0; band < 3; ++band)
         for (float dx : { -25.0f, 25.0f })
         {
@@ -321,7 +321,6 @@ static void testEditor (const juce::File& shots)
     for (const auto& s : parameterSpecs()) CHECK (ids.contains (juce::String (s.id)), "no control for " + juce::String (s.id));
     render (p, 2, 512, 48000);
     view.showPage (0);
-    p.apvts.getParameter ("band_mode")->setValueNotifyingHost (1.0f);    // factory presets use the linked crossover
     testLevelDrag (p, view);
     view.showPage (2);
     testMicDrag (p, view);

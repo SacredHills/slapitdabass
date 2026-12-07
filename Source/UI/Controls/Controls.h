@@ -18,7 +18,7 @@ inline juce::String tooltipFor (const ParamSpec& s)
         { "in_gain", "Input trim. Aim for peaks around -12 to -6 dBFS." },
         { "gate_thresh", "Level below which the gate closes." }, { "gate_hyst", "Gap between open and close levels; prevents chatter." },
         { "oversampling", "Higher settings reduce aliasing but use more CPU and add latency." },
-        { "band_mode", "Free bands (independent low, mid and high filters), linked three-band or two-band crossovers, or full band." }, { "low_preserve", "Keeps the low band free of saturation." },
+        { "band_mode", "Free bands: independent low, mid and high filters; or one full band." }, { "low_preserve", "Keeps the low band free of saturation." },
         { "sub_cut", "High-pass on the low band to save headroom." }, { "pick_attack", "Adds pick transients taken before distortion." },
         { "fizz_amount", "Dynamically tames harsh distortion highs while letting attacks through." },
         { "amp_low", "Sends the low band through the amp and cabinet too." }, { "parallel_di", "Blends the unprocessed DI back in, time-aligned." },

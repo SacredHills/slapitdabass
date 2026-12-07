@@ -102,7 +102,7 @@ public:
     juce::Point<float> nodePoint (int band) const
     {
         const double f1 = lowHz(), f2 = highHz();
-        const int mode = (int) value ("band_mode");
+        const int mode = bandModeInt();
         // handles sit on their crossover points (like an EQ); the mid handle sits at the middle of its band
         const double hz = mode == 3 ? (band == 0 ? f1 : band == 1 ? (double) value ("mid_center") : (double) value ("xover_high"))
                         : mode == 2 ? std::sqrt (kMinHz * kMaxHz)
@@ -113,14 +113,14 @@ public:
     }
     bool hasBand (int band) const
     {
-        const int mode = (int) value ("band_mode");
+        const int mode = bandModeInt();
         return mode == 0 || mode == 3 || (mode == 1 && band < 2) || (mode == 2 && band == 1);
     }
     void paint (juce::Graphics& g) override
     {
         drawGrid (g);
         const double fs = std::max (8000.0, proc.engine().sampleRate());
-        const int mode = (int) value ("band_mode");
+        const int mode = bandModeInt();
         const float x1 = xFor (lowHz()), x2 = xFor (highHz());
         const float w = (float) getWidth(), h = (float) getHeight();
         auto zone = [&] (float a, float b, juce::Colour c, const char* name)
@@ -159,13 +159,14 @@ public:
                 if (! hasBand (b)) continue;
                 const double gain = juce::Decibels::decibelsToGain (value (levelId (b)));
                 std::complex<double> resp;
-                if (value ("band_mode") > 2.5f) resp = freeResponse (b, hzFor ((float) x)) * gain;
-                const double mag = value ("band_mode") > 2.5f ? std::abs (resp) : splitMagnitude (b, hzFor ((float) x)) * gain;
+                if ((bandModeInt() == 3)) resp = freeResponse (b, hzFor ((float) x)) * gain;
+                if (! (bandModeInt() == 3)) resp = 1.0 * gain;
+                const double mag = std::abs (resp);
                 if (audible (b)) { total += mag; totalC += resp; }
                 const float y = std::min (h + 4.0f, levelY ((float) juce::Decibels::gainToDecibels (mag, -90.0)));
                 if (x == 0) curves[b].startNewSubPath (0, y); else curves[b].lineTo ((float) x, y);
             }
-            const double shown = value ("band_mode") > 2.5f ? std::abs (totalC) : total;
+            const double shown = (bandModeInt() == 3) ? std::abs (totalC) : total;
             const float y = std::min (h + 4.0f, levelY ((float) juce::Decibels::gainToDecibels (shown, -90.0)));
             if (x == 0) sum.startNewSubPath (0, y); else sum.lineTo ((float) x, y);
         }
@@ -224,7 +225,7 @@ public:
         if (dragging == nullptr) return;
         if (node < 0) { setValue (dragging, (float) hzFor (e.position.x), false); repaint(); return; }
         setValue (levelId (node), levelForY (e.position.y - grabOffset), false);
-        const int mode = (int) value ("band_mode");
+        const int mode = bandModeInt();
         const double hz = hzFor (e.position.x - grabX);
         if (mode == 3)
         {
@@ -291,27 +292,17 @@ private:
         high = two one-pole high-passes, mid = one-pole high-pass and low-pass two octaves either side of its centre. */
     std::complex<double> freeResponse (int band, double hz) const
     {
-        auto lp = [hz] (double fc) { return 1.0 / (1.0 + std::complex<double> (0.0, hz / fc)); };
-        auto hp = [hz] (double fc) { const std::complex<double> s (0.0, hz / fc); return s / (1.0 + s); };
-        if (band == 0) return lp (lowHz()) * lp (lowHz());
-        if (band == 2) return hp (value ("xover_high")) * hp (value ("xover_high"));
+        const int n = 1 << juce::jlimit (0, 3, (int) value ("xover_slope")), nm = std::max (1, n / 2);
+        auto lp = [hz] (double fc, int k) { return std::pow (1.0 / (1.0 + std::complex<double> (0.0, hz / fc)), k); };
+        auto hp = [hz] (double fc, int k) { const std::complex<double> s (0.0, hz / fc); return std::pow (s / (1.0 + s), k); };
+        if (band == 0) return lp (lowHz(), n);
+        if (band == 2) return hp (value ("xover_high"), n);
         const double c = value ("mid_center");
-        return hp (c / 4.0) * lp (c * 4.0);
+        return hp (c / 4.0, nm) * lp (c * 4.0, nm);
     }
 
-    /** Linkwitz-Riley magnitude of the path that feeds one band. */
-    double splitMagnitude (int band, double hz) const
-    {
-        const int mode = (int) value ("band_mode");
-        if (mode == 2) return 1.0;
-        const int slope = juce::jlimit (0, 3, (int) value ("xover_slope"));
-        const double n = slope == 0 ? 2.0 : slope == 1 ? 4.0 : slope == 2 ? 8.0 : 16.0;
-        const double a = std::pow (hz / lowHz(), n), b = std::pow (hz / highHz(), n);
-        if (band == 0) return 1.0 / (1.0 + a);
-        const double aboveLow = a / (1.0 + a);
-        if (mode == 1) return aboveLow;
-        return band == 1 ? aboveLow / (1.0 + b) : aboveLow * b / (1.0 + b);
-    }
+    /** 3 = independent bands, 2 = full band (a single flat path). */
+    int bandModeInt() const { return value ("band_mode") < 0.5f ? 3 : 2; }
     float value (const juce::String& id) const { return proc.apvts.getRawParameterValue (id)->load(); }
     juce::RangedAudioParameter& param (const char* id) { return *proc.apvts.getParameter (id); }
     int hitNode (juce::Point<float> at) const
@@ -320,9 +311,10 @@ private:
             if (hasBand (b) && at.getDistanceFrom (nodePoint (b)) < 18.0f) return b;
         return -1;
     }
+
     const char* hitLine (float x) const
     {
-        const int mode = (int) value ("band_mode");
+        const int mode = bandModeInt();
         if (mode == 3) return nullptr;
         if (mode != 2 && std::abs (x - xFor (lowHz())) < 14) return "xover_low";
         if (mode == 0 && std::abs (x - xFor (highHz())) < 14) return "xover_high";
@@ -340,7 +332,7 @@ private:
     std::vector<const char*> touched() const
     {
         if (node < 0) return { dragging };
-        const int mode = (int) value ("band_mode");
+        const int mode = bandModeInt();
         std::vector<const char*> ids { levelId (node) };
         if (mode == 3) { ids.push_back (node == 0 ? "xover_low" : node == 1 ? "mid_center" : "xover_high"); return ids; }
         if (mode != 2 && node == 0) ids.push_back ("xover_low");

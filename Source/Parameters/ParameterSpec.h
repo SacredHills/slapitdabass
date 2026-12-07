@@ -66,11 +66,11 @@ inline std::vector<ParamSpec> buildParameterSpecs()
     F ("trans_sens", "Transient Sensitivity", 0, 1, "", R (transSensitivity));
     F ("trans_out", "Transient Output", -12, 12, "dB", R (transOutput));
 
-    C ("band_mode", "Band Mode", { "Linked 3 Band", "Linked 2 Band", "Full Band", "Free Bands" }, R (bandMode));
-    F ("xover_low", "Low/Mid Crossover", 30, 1000, "Hz", R (xoverLow), 200);
-    F ("xover_high", "Mid/High Crossover", 100, 8000, "Hz", R (xoverHigh), 1600);
+    C ("band_mode", "Band Mode", { "Free Bands", "Full Band" }, R (bandMode));
+    F ("xover_low", "Low Pass", 30, 1000, "Hz", R (xoverLow), 120);
+    F ("xover_high", "High Pass", 100, 8000, "Hz", R (xoverHigh), 1800);
+    C ("xover_slope", "Band Slope", { "6 dB/oct", "12 dB/oct", "24 dB/oct", "48 dB/oct" }, R (xoverSlope));
     F ("mid_center", "Mid Centre", 60, 4000, "Hz", R (midCentre), 500);
-    C ("xover_slope", "Crossover Slope", { "12 dB/oct", "24 dB/oct", "48 dB/oct", "96 dB/oct" }, R (xoverSlope));
 
     const char* ids[3] = { "low", "mid", "high" };
     const char* names[3] = { "Low", "Mid", "High" };

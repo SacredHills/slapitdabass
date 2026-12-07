@@ -157,8 +157,8 @@ public:
     void refresh() override
     {
         spectrum.refresh(); low.refresh();
-        const bool free = proc.apvts.getRawParameterValue ("band_mode")->load() > 2.5f;
-        midX.setEnabled (free); slope.setEnabled (! free);
+        const bool free = proc.apvts.getRawParameterValue ("band_mode")->load() < 0.5f;
+        midX.setEnabled (free); slope.setEnabled (free);
     }
     void resized() override
     {
@@ -169,11 +169,13 @@ public:
         mode.setBounds (row.removeFromLeft (130));
         row.removeFromLeft (8);
         slope.setBounds (row.removeFromLeft (130));
+        row.removeFromLeft (8);
         highX.setBounds (row.removeFromRight (170));
         row.removeFromRight (8);
         midX.setBounds (row.removeFromRight (170));
         row.removeFromRight (8);
         lowX.setBounds (row.removeFromRight (170));
+        row.removeFromLeft (0);
         r.removeFromTop (8);
         const int w = (r.getWidth() - 16) / 3;
         low.setBounds (r.removeFromLeft (w)); r.removeFromLeft (8);

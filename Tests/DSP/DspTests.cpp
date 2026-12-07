@@ -18,7 +18,7 @@ TEST_CASE (free_bands_are_independent_filters)
     auto gainAt = [&] (double f, double low, double centre, double high, int band)
     {
         Crossover x;
-        x.set (BandMode::Free, low, high, 0, fs, centre);
+        x.set (BandMode::Free, low, high, 1, fs, centre);
         double s = 0; const int n = 48000;
         for (int i = 0; i < n; ++i)
         {
@@ -31,13 +31,17 @@ TEST_CASE (free_bands_are_independent_filters)
     // low-pass corner: two one-pole sections, 6 dB down at the corner
     CHECK (std::abs (gainAt (200, 200, 500, 2000, 0) + 6.02) < 0.3, "low band corner");
     CHECK (std::abs (gainAt (2000, 200, 500, 2000, 2) + 6.02) < 0.3, "high band corner");
+    // steeper slopes fall faster
+    { Crossover a, b; a.set (BandMode::Free, 200, 2000, 1, fs, 500); b.set (BandMode::Free, 200, 2000, 3, fs, 500);
+      auto g = [] (Crossover& c, double f) { double s = 0; for (int i = 0; i < 48000; ++i) { float l, m, h; c.process ((float) std::sin (2 * 3.14159265358979 * f * i / 48000.0), l, m, h); if (i > 24000) s += l * l; } return 10 * std::log10 (2 * s / 24000); };
+      CHECK (g (b, 1000) < g (a, 1000) - 15.0, "48 dB/oct low band falls much faster than 12 dB/oct"); }
     // moving the mid centre moves only the mid band
     CHECK (std::abs (gainAt (200, 200, 500, 2000, 0) - gainAt (200, 200, 1500, 2000, 0)) < 1.0e-3, "low unaffected by mid centre");
     CHECK (std::abs (gainAt (2000, 200, 500, 2000, 2) - gainAt (2000, 200, 1500, 2000, 2)) < 1.0e-3, "high unaffected by mid centre");
     CHECK (gainAt (1500, 200, 1500, 2000, 1) > gainAt (1500, 200, 300, 2000, 1) + 3.0, "mid band follows its centre");
     // overlapping bands leave a dip where they cross
     Crossover x;
-    x.set (BandMode::Free, 120, 1800, 0, fs, 500);
+    x.set (BandMode::Free, 120, 1800, 1, fs, 500);
     std::vector<std::complex<float>> h (1 << 15);
     for (size_t i = 0; i < h.size(); ++i) { float l, m, hi; x.process (i == 0 ? 1.0f : 0.0f, l, m, hi); h[i] = l + m + hi; }
     Fft (1 << 15).transform (h.data(), false);
@@ -534,8 +538,7 @@ TEST_CASE (every_parameter_changes_the_output)
         if (s.id == "cab_a_ir" || s.id == "cab_b_ir") continue;     // IR choice is loaded by the host layer
         if (s.id == "comp_rms") { a.compDetector = b.compDetector = 1; }
         if (s.id == "xover_high" || s.id == "xover_low") { a.high.level = b.high.level = 6; }
-        if (s.id == "mid_center") a.bandMode = b.bandMode = 3;      // only the free bands use it
-        if (s.id == "xover_slope") a.bandMode = b.bandMode = 0;     // only the linked crossovers use it
+        if (s.id == "mid_center" || s.id == "xover_low" || s.id == "xover_high") a.bandMode = b.bandMode = 0;     // only the free bands use these
         float& va = s.ref (a);
         float& vb = s.ref (b);
         if (s.kind == ParamKind::Bool) vb = va > 0.5f ? 0.0f : 1.0f;
