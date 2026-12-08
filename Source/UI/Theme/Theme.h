@@ -5,8 +5,9 @@ namespace sidb::ui
 {
 namespace colour
 {
-    inline const juce::Colour background { 0xff121315 }, panel { 0xff1c1e22 }, panelEdge { 0xff2e3138 }, well { 0xff0c0d0f },
-        text { 0xffe6e3dc }, dim { 0xff8b8e96 }, accent { 0xffe2562b }, low { 0xff3fa7a0 }, mid { 0xffd99a2b }, high { 0xffc4483f }, ok { 0xff6fbf73 };
+    // gunmetal, black and white: the three bands are told apart by lightness alone
+    inline const juce::Colour background { 0xff0b0b0c }, panel { 0xff151618 }, panelEdge { 0xff34373c }, well { 0xff050506 },
+        text { 0xfff0f0f0 }, dim { 0xff8a8d93 }, accent { 0xffc8ccd2 }, low { 0xff7c838c }, mid { 0xffb4b9bf }, high { 0xfff2f4f6 }, ok { 0xffffffff };
 }
 
 inline juce::Font font (float size, bool bold = false)
@@ -32,7 +33,8 @@ public:
         setColour (juce::TextButton::buttonColourId, colour::well);
         setColour (juce::TextButton::buttonOnColourId, colour::accent);
         setColour (juce::TextButton::textColourOffId, colour::text);
-        setColour (juce::TextButton::textColourOnId, juce::Colours::white);
+        setColour (juce::TextButton::textColourOnId, juce::Colour (0xff0b0b0c));
+        setColour (juce::PopupMenu::highlightedTextColourId, juce::Colour (0xff0b0b0c));
         setColour (juce::TextEditor::backgroundColourId, colour::well);
         setColour (juce::TextEditor::outlineColourId, colour::panelEdge);
         setColour (juce::ListBox::backgroundColourId, colour::well);

@@ -118,7 +118,7 @@ void MainView::timerCallback()
     outMeter.push (m.output.exchange (0.0f));
     const bool gating = proc.apvts.getRawParameterValue ("gate_on")->load() > 0.5f;
     gateLight.setText (! gating ? "OFF" : m.gateOpen ? "OPEN" : "CLOSED", juce::dontSendNotification);
-    gateLight.setColour (juce::Label::textColourId, ! gating ? colour::dim : m.gateOpen ? colour::ok : colour::high);
+    gateLight.setColour (juce::Label::textColourId, ! gating ? colour::dim : m.gateOpen ? colour::ok : colour::low);
     presetName.setButtonText (proc.presets.currentName());
     slotA.setToggleState (proc.activeSlot() == 0, juce::dontSendNotification);
     slotB.setToggleState (proc.activeSlot() == 1, juce::dontSendNotification);
@@ -146,7 +146,7 @@ void MainView::paint (juce::Graphics& g)
     g.drawText ("SLAP IT DA BASS", 44, 8, 190, 22, juce::Justification::centredLeft);
     g.setColour (colour::dim);
     g.setFont (font (10.0f));
-    g.drawText ("MODERN BASS PROCESSOR", 45, 30, 190, 12, juce::Justification::centredLeft);
+    g.drawText ("SACRED HILLS STUDIO", 45, 30, 190, 12, juce::Justification::centredLeft);
     drawPanel (g, { 8, 58, 372, 100 }, {});
     drawPanel (g, { kWidth - 300, 58, 292, 100 }, {});
 }
