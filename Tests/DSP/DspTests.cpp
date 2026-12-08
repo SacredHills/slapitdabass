@@ -264,7 +264,7 @@ TEST_CASE (free_bands_do_not_cancel_into_a_deep_notch)
     const double fs = 48000; const int n = 1 << 14;
     for (int slope = 0; slope < 4; ++slope)
     {
-        Crossover c; c.set (BandMode::Free, 177.0, 1135.0, slope, fs, 715.0);
+        Crossover c; c.set (BandMode::Free, 177.0, 1135.0, slope, fs, 715.0, std::max (0, slope - 1), slope);
         std::vector<std::complex<float>> spec ((size_t) n);
         for (int i = 0; i < 3000 + n; ++i)
         {
@@ -281,6 +281,26 @@ TEST_CASE (free_bands_do_not_cancel_into_a_deep_notch)
         std::printf ("    slope %d: deepest dip %.1f dB\n", slope, 20 * std::log10 (worst));
         CHECK (worst > (slope == 3 ? 0.2 : 0.35), "slope %d: free bands cancel to %.1f dB", slope, 20 * std::log10 (worst));
     }
+}
+
+TEST_CASE (each_free_band_has_its_own_slope)
+{
+    // changing one band's slope must not change the other two
+    const double fs = 48000; const int n = 1 << 14;
+    auto bandsAt = [&] (int sl, int sm, int sh)
+    {
+        Crossover c; c.set (BandMode::Free, 200.0, 2000.0, sl, fs, 700.0, sm, sh);
+        std::vector<float> lo, mi, hi;
+        for (int i = 0; i < 3000 + n; ++i) { float a, b, d; c.process (i == 3000 ? 1.0f : 0.0f, a, b, d); if (i >= 3000) { lo.push_back (a); mi.push_back (b); hi.push_back (d); } }
+        return std::array<std::vector<float>, 3> { lo, mi, hi };
+    };
+    const auto a = bandsAt (1, 1, 1), b = bandsAt (3, 1, 1), c2 = bandsAt (1, 3, 1), d = bandsAt (1, 1, 3);
+    // the polarity choice may flip a band's sign, which is not a change in its filter
+    auto same = [] (const std::vector<float>& x, const std::vector<float>& y)
+    { for (size_t i = 0; i < x.size(); ++i) if (std::abs (std::abs (x[i]) - std::abs (y[i])) > 1.0e-6f) return false; return true; };
+    CHECK (! same (a[0], b[0]) && same (a[1], b[1]) && same (a[2], b[2]), "low slope changes only the low band");
+    CHECK (same (a[0], c2[0]) && ! same (a[1], c2[1]) && same (a[2], c2[2]), "mid slope changes only the mid band");
+    CHECK (same (a[0], d[0]) && same (a[1], d[1]) && ! same (a[2], d[2]), "high slope changes only the high band");
 }
 
 TEST_CASE (oversampling_reduces_aliasing)

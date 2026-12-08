@@ -86,7 +86,7 @@ int Engine::latencyFor (const EngineParams& p) const noexcept
 bool Engine::topologyDiffers (const EngineParams& a, const EngineParams& b) const noexcept
 {
     return choice (a.oversampling) != choice (b.oversampling) || choice (a.bandMode) != choice (b.bandMode)
-        || choice (a.xoverSlope) != choice (b.xoverSlope)
+        || choice (a.xoverSlope) != choice (b.xoverSlope) || choice (a.xoverSlopeMid) != choice (b.xoverSlopeMid) || choice (a.xoverSlopeHigh) != choice (b.xoverSlopeHigh)
         || choice (a.low.model) != choice (b.low.model) || choice (a.mid.model) != choice (b.mid.model)
         || choice (a.high.model) != choice (b.high.model)
         || (choice (a.transpose) != 0) != (choice (b.transpose) != 0);
@@ -132,7 +132,7 @@ void Engine::update (const EngineParams& p, int) noexcept
     transient.set ({ p.transAttack, p.transSustain, p.transSensitivity, p.transOutput });
     lowTransientShaper.set ({ p.lowTransient, 0.0f, 0.5f, 0.0f });
 
-    for (auto& x : xover) x.set (choice (p.bandMode) == 0 ? BandMode::Free : BandMode::Full, p.xoverLow, p.xoverHigh, choice (p.xoverSlope), fs, p.midCentre);
+    for (auto& x : xover) x.set (choice (p.bandMode) == 0 ? BandMode::Free : BandMode::Full, p.xoverLow, p.xoverHigh, choice (p.xoverSlope), fs, p.midCentre, choice (p.xoverSlopeMid), choice (p.xoverSlopeHigh));
 
     const bool anySolo = flag (p.low.solo) || flag (p.mid.solo) || flag (p.high.solo);
     const BandParams* bp[3] = { &p.low, &p.mid, &p.high };
@@ -283,7 +283,7 @@ void Engine::processChunk (float* const* ch, int numCh, int n) noexcept
     if (fadeOut > 0)
     {
         // keep the old topology until the fade completes
-        p.oversampling = cur.oversampling; p.bandMode = cur.bandMode; p.xoverSlope = cur.xoverSlope;
+        p.oversampling = cur.oversampling; p.bandMode = cur.bandMode; p.xoverSlope = cur.xoverSlope; p.xoverSlopeMid = cur.xoverSlopeMid; p.xoverSlopeHigh = cur.xoverSlopeHigh;
         p.low.model = cur.low.model; p.mid.model = cur.mid.model; p.high.model = cur.high.model; p.transpose = cur.transpose;
     }
     cur = p;

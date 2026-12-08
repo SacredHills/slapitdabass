@@ -60,9 +60,9 @@ public:
         cancel and leave a deep notch. Flipping the polarity of the low and/or high band moves that cancellation
         out of the way; this picks the combination (low, high; mid stays +) whose summed response has the
         shallowest dip. Used by the engine and by the response display. */
-    static std::array<float, 3> freePolarity (double lowHz, double highHz, double midCentre, int order) noexcept
+    static std::array<float, 3> freePolarity (double lowHz, double highHz, double midCentre, int orderLow, int orderMid, int orderHigh) noexcept
     {
-        const int n = 1 << std::clamp (order, 0, 3), nm = std::max (1, n / 2);
+        const int n = 1 << std::clamp (orderLow, 0, 3), nm = 1 << std::clamp (orderMid, 0, 3), nh = 1 << std::clamp (orderHigh, 0, 3);
         std::array<float, 3> best { 1.0f, 1.0f, 1.0f };
         double bestMin = -1;
         for (int combo = 0; combo < 4; ++combo)
@@ -74,7 +74,7 @@ public:
                 const double hz = 30.0 * std::pow (400.0, k / 95.0);
                 auto lp = [hz] (double fc, int c) { return std::pow (1.0 / (1.0 + std::complex<double> (0.0, hz / fc)), c); };
                 auto hp = [hz] (double fc, int c) { const std::complex<double> s (0.0, hz / fc); return std::pow (s / (1.0 + s), c); };
-                const auto sum = sl * lp (lowHz, n) + hp (midCentre / 4.0, nm) * lp (midCentre * 4.0, nm) + sh * hp (highHz, n);
+                const auto sum = sl * lp (lowHz, n) + hp (midCentre / 4.0, nm) * lp (midCentre * 4.0, nm) + sh * hp (highHz, nh);
                 mn = std::min (mn, std::abs (sum));
             }
             // prefer the plain polarity unless another combination is clearly better
@@ -84,20 +84,24 @@ public:
         return best;
     }
 
-    void set (BandMode m, double f1, double f2, int order, double fs, double midCentre = 500.0) noexcept
+    void set (BandMode m, double f1, double f2, int order, double fs, double midCentre = 500.0, int orderMid = -1, int orderHigh = -1) noexcept
     {
         mode = m;
+        if (orderMid < 0) orderMid = std::max (0, order - 1);
+        if (orderHigh < 0) orderHigh = order;
         if (m == BandMode::Free)
         {
             // each edge is a cascade of one-pole sections: 1, 2, 4 or 8 of them (6/12/24/48 dB/oct) for the
             // low and high bands; the mid band's edges use half as many (at least one)
-            if (f1 != lastF1 || f2 != lastF2 || midCentre != lastMid || order != lastOrder)
+            const int key = order * 16 + orderMid * 4 + orderHigh;
+            if (f1 != lastF1 || f2 != lastF2 || midCentre != lastMid || key != lastOrder)
             {
-                lastF1 = f1; lastF2 = f2; lastMid = midCentre; lastOrder = order;
-                polTarget = freePolarity (f1, f2, midCentre, order);      // only when a setting changed
+                lastF1 = f1; lastF2 = f2; lastMid = midCentre; lastOrder = key;
+                polTarget = freePolarity (f1, f2, midCentre, order, orderMid, orderHigh);      // only when a setting changed
             }
             nEdge = 1 << std::clamp (order, 0, 3);
-            nMid = std::max (1, nEdge / 2);
+            nMid = 1 << std::clamp (orderMid, 0, 3);
+            nHigh = 1 << std::clamp (orderHigh, 0, 3);
             for (int i = 0; i < 8; ++i) { fl[(size_t) i].set (f1, fs); fh[(size_t) i].set (f2, fs); fm1[(size_t) i].set (midCentre / 4.0, fs); fm2[(size_t) i].set (midCentre * 4.0, fs); }
             return;
         }
@@ -112,7 +116,7 @@ public:
         if (mode == BandMode::Free)
         {
             low = x;  for (int i = 0; i < nEdge; ++i) low = fl[(size_t) i].lp (low);
-            high = x; for (int i = 0; i < nEdge; ++i) high = fh[(size_t) i].hp (high);
+            high = x; for (int i = 0; i < nHigh; ++i) high = fh[(size_t) i].hp (high);
             mid = x;
             for (int i = 0; i < nMid; ++i) mid = fm1[(size_t) i].hp (mid);
             for (int i = 0; i < nMid; ++i) mid = fm2[(size_t) i].lp (mid);
@@ -133,7 +137,7 @@ public:
 private:
     LinkwitzRiley lower, upper, comp;
     std::array<OnePole, 8> fl, fh, fm1, fm2;
-    int nEdge = 2, nMid = 1;
+    int nEdge = 2, nMid = 1, nHigh = 2;
     std::array<float, 3> pol { 1.0f, 1.0f, 1.0f }, polTarget { 1.0f, 1.0f, 1.0f };
     float polStep = 0.002f;
     double lastF1 = -1, lastF2 = -1, lastMid = -1; int lastOrder = -1;

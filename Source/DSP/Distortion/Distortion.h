@@ -79,7 +79,13 @@ private:
                 const float g1 = 0.8f + g * 0.25f, g2 = 1.0f + 5.0f * ch;
                 const float y = t1.process (limit (x * g1, kGridRange) / g1, g1, bias * 1.2f);
                 const float second = t2.process (limit (y * g2, kGridRange) / g2, g2, bias * 0.6f);
-                return (y * (1.0f - ch) + second * ch) * 0.9f;
+                const float dr = st.drive;
+                const float base = (y * (1.0f - ch) + second * ch) * 0.9f;
+                // Grit: the upper part of the stage output is pushed into an asymmetric clip, which adds the
+                // edge and upper harmonics a clean triode curve lacks. The lows stay on the smooth path.
+                const float up = second - hiHp.lp (second);
+                const float grit = a2.process (up * (2.0f + 22.0f * dr) + 0.15f + bias * 0.4f) - 0.1489f;
+                return base + grit * (0.25f + 0.55f * dr);
             }
             case DistModel::SolidState:
             {

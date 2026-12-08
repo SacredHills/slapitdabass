@@ -5,7 +5,7 @@ Versions follow semantic versioning.
 ## 0.1.0 (development, unreleased)
 
 First working version.
-- Three/two/full-band engine with Free parallel bands with independent L/M/H handles and a 6/12/24/48 dB/oct slope crossovers.
+- Three/two/full-band engine with Free parallel bands with independent L/M/H handles and a separate 6/12/24/48 dB/oct slope for each band.
 - Three distortion models (Tube, Solid State, Modern Metal), no separate amp stage (multiband distortion, cabinet, advanced pages), 2x-16x oversampling.
 - Gate, transient shaper, per-band and master compression, 8-band dynamic EQ, limiter.
 - Dual cabinet convolution with eleven synthetic factory responses (five fitted to the tonal curves of reference 8x10 and SVT captures, filters are our own) and WAV import.

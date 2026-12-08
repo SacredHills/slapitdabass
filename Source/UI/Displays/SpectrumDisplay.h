@@ -150,7 +150,7 @@ public:
             const juce::String n = bandName (b);
             return value (n + "_mute") < 0.5f && (! anySolo || value (n + "_solo") > 0.5f);
         };
-        pol = Crossover::freePolarity (lowHz(), value ("xover_high"), value ("mid_center"), (int) value ("xover_slope"));   // once per paint
+        pol = Crossover::freePolarity (lowHz(), value ("xover_high"), value ("mid_center"), (int) value ("xover_slope"), (int) value ("xover_slope_mid"), (int) value ("xover_slope_high"));   // once per paint
         juce::Path curves[3], sum;
         for (int x = 0; x <= getWidth(); x += 3)
         {
@@ -295,11 +295,11 @@ private:
     std::array<float, 3> pol { 1.0f, 1.0f, 1.0f };
     std::complex<double> freeResponse (int band, double hz) const
     {
-        const int n = 1 << juce::jlimit (0, 3, (int) value ("xover_slope")), nm = std::max (1, n / 2);
+        const int n = 1 << juce::jlimit (0, 3, (int) value ("xover_slope")), nm = 1 << juce::jlimit (0, 3, (int) value ("xover_slope_mid")), nh = 1 << juce::jlimit (0, 3, (int) value ("xover_slope_high"));
         auto lp = [hz] (double fc, int k) { return std::pow (1.0 / (1.0 + std::complex<double> (0.0, hz / fc)), k); };
         auto hp = [hz] (double fc, int k) { const std::complex<double> s (0.0, hz / fc); return std::pow (s / (1.0 + s), k); };
         if (band == 0) return (double) pol[0] * lp (lowHz(), n);
-        if (band == 2) return (double) pol[2] * hp (value ("xover_high"), n);
+        if (band == 2) return (double) pol[2] * hp (value ("xover_high"), nh);
         const double c = value ("mid_center");
         return hp (c / 4.0, nm) * lp (c * 4.0, nm);
     }

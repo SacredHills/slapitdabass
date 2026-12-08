@@ -147,18 +147,18 @@ class TonePage final : public Page
 {
 public:
     explicit TonePage (PluginProcessor& p)
-        : spectrum (p), mode (p.apvts, "band_mode", ""), slope (p.apvts, "xover_slope", ""),
+        : spectrum (p), mode (p.apvts, "band_mode", ""), slope (p.apvts, "xover_slope", ""), slopeMid (p.apvts, "xover_slope_mid", ""), slopeHigh (p.apvts, "xover_slope_high", ""),
           lowX (p.apvts, "xover_low", "Low"), midX (p.apvts, "mid_center", "Mid"), highX (p.apvts, "xover_high", "High"), proc (p),
           low (p, "LOW COMPRESSION", colour::low, "low", true), mid (p, "MID DISTORTION", colour::mid, "mid", false),
           high (p, "HIGH DISTORTION", colour::high, "high", false)
     {
-        for (auto* c : std::initializer_list<juce::Component*> { &spectrum, &mode, &slope, &lowX, &midX, &highX, &low, &mid, &high }) addAndMakeVisible (c);
+        for (auto* c : std::initializer_list<juce::Component*> { &spectrum, &mode, &slope, &slopeMid, &slopeHigh, &lowX, &midX, &highX, &low, &mid, &high }) addAndMakeVisible (c);
     }
     void refresh() override
     {
         spectrum.refresh(); low.refresh();
         const bool free = proc.apvts.getRawParameterValue ("band_mode")->load() < 0.5f;
-        midX.setEnabled (free); slope.setEnabled (free);
+        midX.setEnabled (free); slope.setEnabled (free); slopeMid.setEnabled (free); slopeHigh.setEnabled (free);
     }
     void resized() override
     {
@@ -168,14 +168,15 @@ public:
         auto row = r.removeFromTop (24);
         mode.setBounds (row.removeFromLeft (130));
         row.removeFromLeft (8);
-        slope.setBounds (row.removeFromLeft (130));
-        row.removeFromLeft (8);
-        highX.setBounds (row.removeFromRight (170));
-        row.removeFromRight (8);
-        midX.setBounds (row.removeFromRight (170));
-        row.removeFromRight (8);
-        lowX.setBounds (row.removeFromRight (170));
-        row.removeFromLeft (0);
+        // each handle's number box has its own slope selector next to it
+        auto place = [&row] (Choice& s, NumberBox& n)
+        {
+            n.setBounds (row.removeFromRight (150));
+            row.removeFromRight (4);
+            s.setBounds (row.removeFromRight (96));
+            row.removeFromRight (10);
+        };
+        place (slopeHigh, highX); place (slopeMid, midX); place (slope, lowX);
         r.removeFromTop (8);
         const int w = (r.getWidth() - 16) / 3;
         low.setBounds (r.removeFromLeft (w)); r.removeFromLeft (8);
@@ -184,7 +185,7 @@ public:
     }
 private:
     CrossoverDisplay spectrum;
-    Choice mode, slope;
+    Choice mode, slope, slopeMid, slopeHigh;
     NumberBox lowX, midX, highX;
     PluginProcessor& proc;
     BandModule low, mid, high;
