@@ -9,9 +9,9 @@ install(FILES LICENSE README.md CHANGELOG.md THIRD_PARTY.md Documentation/UserMa
         DESTINATION share/doc/slapitdabass COMPONENT sidb)
 
 set(CPACK_PACKAGE_NAME slapitdabass)
-set(CPACK_PACKAGE_VENDOR SacredHills)
+set(CPACK_PACKAGE_VENDOR "Sacred Hills Studio")
 set(CPACK_PACKAGE_VERSION ${PROJECT_VERSION})
-set(CPACK_PACKAGE_CONTACT "SacredHills <noreply@users.noreply.github.com>")
+set(CPACK_PACKAGE_CONTACT "Sacred Hills Studio <noreply@users.noreply.github.com>")
 set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "Slap It Da Bass - multiband bass processor (VST3 and standalone)")
 set(CPACK_PACKAGING_INSTALL_PREFIX /usr)
 set(CPACK_STRIP_FILES ON)

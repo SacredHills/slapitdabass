@@ -21,7 +21,7 @@ delay, so switching them does not change timing.
 ## Bands
 Three parallel filters with no phase compensation. Low = cascaded one-pole low-passes at the low frequency, high = cascaded
 one-pole high-passes at the high frequency, mid = one-pole high-pass and low-pass two octaves either side of its centre.
-Each band has its own slope (1, 2, 4 or 8 sections for 6/12/24/48 dB/oct; defaults low 12, mid 6, high 12).
+Each band has its own slope (1, 2, 4 or 8 sections for 6/12/24/48 dB/oct; default 24 dB/oct for all three).
 They overlap, so their sum is not flat; the display plots the complex sum. Because the filters are not phase aligned the bands
 can cancel where they cross, so the low and high bands' polarity is chosen to give the shallowest dip (changes glide over a few ms).
 

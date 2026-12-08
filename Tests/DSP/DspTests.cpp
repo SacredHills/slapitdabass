@@ -303,6 +303,32 @@ TEST_CASE (each_free_band_has_its_own_slope)
     CHECK (same (a[0], d[0]) && same (a[1], d[1]) && ! same (a[2], d[2]), "high slope changes only the high band");
 }
 
+TEST_CASE (advanced_tone_controls_are_audible)
+{
+    // each advanced control must change the output by a clearly measurable amount over its range
+    const auto in = realisticBass (48000, 3, 41.2, 0.25, false, 550.0);
+    struct Case { const char* name; void (*set) (EngineParams&, float); float lo, hi; };
+    const Case cases[] = {
+        { "mid_harmonics", [] (EngineParams& p, float v) { p.midHarmonics = v; }, 0, 1 },
+        { "fizz_amount", [] (EngineParams& p, float v) { p.fizzAmount = v; }, 0, 1 },
+        { "pick_attack", [] (EngineParams& p, float v) { p.pickAttack = v; }, 0, 1 },
+        { "trans_attack", [] (EngineParams& p, float v) { p.transAttack = v; }, -1, 1 },
+        { "low_transient", [] (EngineParams& p, float v) { p.lowTransient = v; }, -1, 1 } };
+    for (const auto& c : cases)
+    {
+        EngineParams a = neutralParams(), b = a;
+        for (auto* q : { &a, &b }) { q->mid.drive = 0.6f; q->high.drive = 0.5f; q->mid.model = 2; q->high.model = 1; q->bandMode = 0; q->cabOn = 0; q->fizzFreq = 3000; }
+        c.set (a, c.lo); c.set (b, c.hi);
+        Rig ra (48000, a), rb (48000, b);
+        const auto ya = ra.run (in), yb = rb.run (in);
+        double num = 0, den = 0;
+        for (size_t i = 0; i < ya[0].size(); ++i) { const double d = ya[0][i] - yb[0][i]; num += d * d; den += (double) ya[0][i] * ya[0][i]; }
+        const double rel = 10 * std::log10 (num / (den + 1e-30) + 1e-30);
+        std::printf ("    %-14s changes the output by %.1f dB (relative)\n", c.name, rel);
+        CHECK (rel > -26.0, "%s only changes the output by %.1f dB", c.name, rel);
+    }
+}
+
 TEST_CASE (oversampling_reduces_aliasing)
 {
     std::printf ("    aliasing, dB below fundamental (5 kHz sine, drive 0.8)\n    %-13s    off     2x     4x     8x    16x\n", "model");

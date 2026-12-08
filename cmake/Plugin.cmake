@@ -19,7 +19,7 @@ endif()
 
 juce_add_plugin(SlapItDaBass
     PRODUCT_NAME "Slap It Da Bass"
-    COMPANY_NAME "SacredHills"
+    COMPANY_NAME "Sacred Hills Studio"
     BUNDLE_ID com.sacredhills.slapitdabass
     PLUGIN_MANUFACTURER_CODE Shil
     PLUGIN_CODE Sidb

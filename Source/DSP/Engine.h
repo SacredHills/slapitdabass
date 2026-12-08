@@ -79,7 +79,7 @@ private:
     std::array<Biquad, kMaxChannels> subCut, subShelf, subLp, midExciterHp, pickHp1, pickHp2, mrHp, mrMud, mrBite, mrAir;
     std::array<Biquad, kMaxChannels> fizzShelf;
     std::array<Svf, kMaxChannels> fizzDet;
-    std::array<Envelope, kMaxChannels> fizzEnv, fizzBroad, subEnv, pickFast, pickSlow;
+    std::array<Envelope, kMaxChannels> midHarmEnv, fizzEnv, fizzBroad, subEnv, pickFast, pickSlow;
     std::array<OnePole, kMaxChannels> subOctaveLp, sideHp, sideAp;
 
     std::array<Delay, kMaxChannels> lowDelay, diDelay, bypassDelay, pickDelay;

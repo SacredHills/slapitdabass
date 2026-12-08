@@ -48,7 +48,7 @@ void Engine::prepare (double sampleRate, int)
         subOctaveLp[i].set (120.0, fs); sideHp[i].set (180.0, fs); sideAp[i].set (700.0, fs);
         subEnv[i].set (3.0f, 80.0f, fs);
         pickFast[i].set (0.2f, 25.0f, fs); pickSlow[i].set (8.0f, 60.0f, fs);
-        fizzEnv[i].set (2.0f, 60.0f, fs); fizzBroad[i].set (2.0f, 60.0f, fs);
+        midHarmEnv[i].set (1.0f, 25.0f, fs); fizzEnv[i].set (2.0f, 60.0f, fs); fizzBroad[i].set (2.0f, 60.0f, fs);
     }
     first = true;
     reset();
@@ -318,7 +318,7 @@ void Engine::processChunk (float* const* ch, int numCh, int n) noexcept
             const auto k = (size_t) c;
             const float h = pickHp2[k].process (pickHp1[k].process (ch[c][i]));
             const float f = pickFast[k].process (h), s = pickSlow[k].process (h);
-            const float onset = std::clamp ((f - s * 1.2f) / (f + 1.0e-6f), 0.0f, 1.0f);
+            const float onset = std::clamp ((f - s * 1.05f) / (f + 1.0e-6f) * 2.0f, 0.0f, 1.0f);
             pickBuf[k][(size_t) i] = h * onset;
         }
 
@@ -352,30 +352,17 @@ void Engine::processChunk (float* const* ch, int numCh, int n) noexcept
         for (int c = 0; c < numCh; ++c)
             for (int i = 0; i < n; ++i)
             {
+                // level-independent exciter: normalise by the band's own envelope, make even + odd harmonics,
+                // high-pass them, and scale back to the band level so the amount follows playing dynamics
                 const float x = midP[(size_t) c][i];
-                const float h = std::tanh (x * 3.0f);
-                midP[(size_t) c][i] = x + cur.midHarmonics * 0.35f * midExciterHp[(size_t) c].process (h * h);
+                const float e = midHarmEnv[(size_t) c].process (x) + 1.0e-4f;
+                const float xn = std::clamp (x / e, -3.0f, 3.0f);
+                const float gen = 0.7f * (xn * xn - 1.0f) + 0.5f * (xn * xn * xn - 2.0f * xn) * 0.5f;
+                midP[(size_t) c][i] = x + cur.midHarmonics * 0.9f * e * midExciterHp[(size_t) c].process (gen);
             }
 
-    // --- high band with dynamic fizz control ---
+    // --- high band ---
     processBand (2, cur.high, highP.data(), numCh, n);
-    for (int c = 0; c < numCh; ++c)
-    {
-        const auto k = (size_t) c;
-        float lp, bpv, hp, last = 0;
-        for (int i = 0; i < n; ++i)
-        {
-            fizzDet[k].process (highP[k][i], lp, bpv, hp);
-            fizzEnv[k].process (hp);
-            fizzBroad[k].process (highP[k][i]);
-            last = fizzEnv[k].v / (fizzBroad[k].v + 1.0e-5f);
-        }
-        // cut grows with the share of energy that sits above the fizz frequency; onsets pass
-        const float amount = std::clamp ((last - 0.2f) * 2.0f, 0.0f, 1.0f) * cur.fizzAmount;
-        const float onsetRelief = 1.0f - std::clamp ((pickFast[k].v - pickSlow[k].v) / (pickFast[k].v + 1.0e-6f), 0.0f, 0.8f);
-        fizzShelf[k].set (FilterType::HighShelf, cur.fizzFreq, 0.7, -14.0 * amount * onsetRelief, fs);
-        for (int i = 0; i < n; ++i) highP[k][i] = fizzShelf[k].process (highP[k][i]);
-    }
 
     // --- recombine: distorted path (mid + high) and the low path ---
     for (int i = 0; i < n; ++i)
@@ -391,6 +378,25 @@ void Engine::processChunk (float* const* ch, int numCh, int n) noexcept
         }
     }
 
+    // --- dynamic fizz control on the whole distorted path (mid and high both make fizz) ---
+    for (int c = 0; c < numCh; ++c)
+    {
+        const auto k = (size_t) c;
+        float lp, bpv, hp, last = 0;
+        for (int i = 0; i < n; ++i)
+        {
+            fizzDet[k].process (distP[k][i], lp, bpv, hp);
+            fizzEnv[k].process (hp);
+            fizzBroad[k].process (distP[k][i]);
+            last = fizzEnv[k].v / (fizzBroad[k].v + 1.0e-5f);
+        }
+        // cut grows with the share of energy that sits above the fizz frequency; onsets pass
+        const float amount = (0.5f + 0.5f * std::clamp ((last - 0.2f) * 2.0f, 0.0f, 1.0f)) * cur.fizzAmount;   // always some cut, more when it is fizzy
+        const float onsetRelief = 1.0f - std::clamp ((pickFast[k].v - pickSlow[k].v) / (pickFast[k].v + 1.0e-6f), 0.0f, 0.8f);
+        fizzShelf[k].set (FilterType::HighShelf, cur.fizzFreq, 0.7, -30.0 * amount * onsetRelief, fs);
+        for (int i = 0; i < n; ++i) distP[k][i] = fizzShelf[k].process (distP[k][i]);
+    }
+
     // --- cabinet (distorted path only), then add the clean low end back ---
     cab.process (distP.data(), numCh, n);
     for (int i = 0; i < n; ++i)
@@ -399,7 +405,7 @@ void Engine::processChunk (float* const* ch, int numCh, int n) noexcept
         for (int c = 0; c < numCh; ++c)
         {
             const auto k = (size_t) c;
-            ch[c][i] = distP[k][i] + lowP[k][i] + pa * 2.5f * pickDelay[k].process (pickBuf[k][(size_t) i]);
+            ch[c][i] = distP[k][i] + lowP[k][i] + pa * 6.0f * pickDelay[k].process (pickBuf[k][(size_t) i]);
         }
     }
 

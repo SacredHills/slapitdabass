@@ -10,7 +10,7 @@
 AppId={{6B6B0A5E-7C1F-4D43-9B1D-5E0C2A9F4D31}
 AppName=Slap It Da Bass
 AppVersion={#AppVersion}
-AppPublisher=SacredHills
+AppPublisher=Sacred Hills Studio
 VersionInfoVersion={#AppVersion}
 DefaultDirName={autopf}\SacredHills\Slap It Da Bass
 DefaultGroupName=Slap It Da Bass
