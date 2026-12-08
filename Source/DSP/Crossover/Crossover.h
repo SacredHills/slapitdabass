@@ -91,7 +91,11 @@ public:
         {
             // each edge is a cascade of one-pole sections: 1, 2, 4 or 8 of them (6/12/24/48 dB/oct) for the
             // low and high bands; the mid band's edges use half as many (at least one)
-            polTarget = freePolarity (f1, f2, midCentre, order);
+            if (f1 != lastF1 || f2 != lastF2 || midCentre != lastMid || order != lastOrder)
+            {
+                lastF1 = f1; lastF2 = f2; lastMid = midCentre; lastOrder = order;
+                polTarget = freePolarity (f1, f2, midCentre, order);      // only when a setting changed
+            }
             nEdge = 1 << std::clamp (order, 0, 3);
             nMid = std::max (1, nEdge / 2);
             for (int i = 0; i < 8; ++i) { fl[(size_t) i].set (f1, fs); fh[(size_t) i].set (f2, fs); fm1[(size_t) i].set (midCentre / 4.0, fs); fm2[(size_t) i].set (midCentre * 4.0, fs); }
@@ -132,6 +136,7 @@ private:
     int nEdge = 2, nMid = 1;
     std::array<float, 3> pol { 1.0f, 1.0f, 1.0f }, polTarget { 1.0f, 1.0f, 1.0f };
     float polStep = 0.002f;
+    double lastF1 = -1, lastF2 = -1, lastMid = -1; int lastOrder = -1;
     BandMode mode = BandMode::Three;
 };
 } // namespace sidb

@@ -150,6 +150,7 @@ public:
             const juce::String n = bandName (b);
             return value (n + "_mute") < 0.5f && (! anySolo || value (n + "_solo") > 0.5f);
         };
+        pol = Crossover::freePolarity (lowHz(), value ("xover_high"), value ("mid_center"), (int) value ("xover_slope"));   // once per paint
         juce::Path curves[3], sum;
         for (int x = 0; x <= getWidth(); x += 3)
         {
@@ -291,12 +292,12 @@ private:
 
     /** Complex response of a band in free mode (matches Crossover): low = two one-pole low-passes,
         high = two one-pole high-passes, mid = one-pole high-pass and low-pass two octaves either side of its centre. */
+    std::array<float, 3> pol { 1.0f, 1.0f, 1.0f };
     std::complex<double> freeResponse (int band, double hz) const
     {
         const int n = 1 << juce::jlimit (0, 3, (int) value ("xover_slope")), nm = std::max (1, n / 2);
         auto lp = [hz] (double fc, int k) { return std::pow (1.0 / (1.0 + std::complex<double> (0.0, hz / fc)), k); };
         auto hp = [hz] (double fc, int k) { const std::complex<double> s (0.0, hz / fc); return std::pow (s / (1.0 + s), k); };
-        const auto pol = Crossover::freePolarity (lowHz(), value ("xover_high"), value ("mid_center"), (int) value ("xover_slope"));
         if (band == 0) return (double) pol[0] * lp (lowHz(), n);
         if (band == 2) return (double) pol[2] * hp (value ("xover_high"), n);
         const double c = value ("mid_center");
