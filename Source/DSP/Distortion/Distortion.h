@@ -87,11 +87,11 @@ private:
                 // stage with a soft knee, filtered in between. The gain is shared out so a cranked drive
                 // saturates progressively instead of squaring the signal off at once.
                 const float dr = st.drive;
-                const float t0 = std::clamp (x * (1.0f + 6.0f * dr) + bias * 0.3f, -1.6f, 1.6f);
+                const float t0 = std::clamp (x * (1.0f + 40.0f * dr) + bias * 0.3f, -1.6f, 1.6f);
                 slewState += std::clamp (t0 - slewState, -slewStep, slewStep);
                 const float s1 = a1.process (slewState * 1.4f);
                 const float b = iLp1.lp (s1 - cHp1.lp (s1));
-                const float s2 = c2.process (b * (1.2f + 3.0f * dr));
+                const float s2 = c2.process (b * (1.5f + 14.0f * dr));
                 return (s2 * 0.75f + s1 * 0.3f) * 0.85f;
             }
             case DistModel::ModernMetal:
@@ -105,8 +105,8 @@ private:
                 const float low = tight.lp (x);
                 const float in = x - low * std::clamp (e * 2.0f, 0.0f, 0.5f);
                 const float pre = preEmph.process (in);
-                const float s1 = a1.process (pre * (1.5f + 8.0f * dr) + 0.25f + bias * 0.6f) - 0.2449f;
-                const float s2 = c2.process (s1 * (1.3f + 3.5f * dr) + 0.1f);
+                const float s1 = a1.process (pre * (2.0f + 45.0f * dr) + 0.25f + bias * 0.6f) - 0.2449f;
+                const float s2 = c2.process (s1 * (1.5f + 14.0f * dr) + 0.1f);
                 // some of the softer first stage stays audible for note definition and even harmonics
                 return postEmph.process (s2 * 0.72f + s1 * 0.4f) * 0.75f;
             }

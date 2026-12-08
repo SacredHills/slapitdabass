@@ -2,6 +2,7 @@
 #include "../../PluginProcessor/PluginProcessor.h"
 #include "../Controls/Controls.h"
 #include "../../DSP/Analysis/Tuner.h"
+#include "../../DSP/Crossover/Crossover.h"
 #include <juce_dsp/juce_dsp.h>
 
 namespace sidb::ui
@@ -295,8 +296,9 @@ private:
         const int n = 1 << juce::jlimit (0, 3, (int) value ("xover_slope")), nm = std::max (1, n / 2);
         auto lp = [hz] (double fc, int k) { return std::pow (1.0 / (1.0 + std::complex<double> (0.0, hz / fc)), k); };
         auto hp = [hz] (double fc, int k) { const std::complex<double> s (0.0, hz / fc); return std::pow (s / (1.0 + s), k); };
-        if (band == 0) return lp (lowHz(), n);
-        if (band == 2) return hp (value ("xover_high"), n);
+        const auto pol = Crossover::freePolarity (lowHz(), value ("xover_high"), value ("mid_center"), (int) value ("xover_slope"));
+        if (band == 0) return (double) pol[0] * lp (lowHz(), n);
+        if (band == 2) return (double) pol[2] * hp (value ("xover_high"), n);
         const double c = value ("mid_center");
         return hp (c / 4.0, nm) * lp (c * 4.0, nm);
     }

@@ -1,5 +1,6 @@
 #pragma once
 #include "../Common/Filters.h"
+#include <complex>
 
 namespace sidb
 {
@@ -55,6 +56,34 @@ enum class BandMode { Three = 0, Two = 1, Full = 2, Free = 3 };
 class Crossover
 {
 public:
+    /** Free mode: the three independent filters have unrelated phases, so where two bands cross they can
+        cancel and leave a deep notch. Flipping the polarity of the low and/or high band moves that cancellation
+        out of the way; this picks the combination (low, high; mid stays +) whose summed response has the
+        shallowest dip. Used by the engine and by the response display. */
+    static std::array<float, 3> freePolarity (double lowHz, double highHz, double midCentre, int order) noexcept
+    {
+        const int n = 1 << std::clamp (order, 0, 3), nm = std::max (1, n / 2);
+        std::array<float, 3> best { 1.0f, 1.0f, 1.0f };
+        double bestMin = -1;
+        for (int combo = 0; combo < 4; ++combo)
+        {
+            const double sl = (combo & 1) ? -1.0 : 1.0, sh = (combo & 2) ? -1.0 : 1.0;
+            double mn = 1.0e9;
+            for (int k = 0; k < 96; ++k)
+            {
+                const double hz = 30.0 * std::pow (400.0, k / 95.0);
+                auto lp = [hz] (double fc, int c) { return std::pow (1.0 / (1.0 + std::complex<double> (0.0, hz / fc)), c); };
+                auto hp = [hz] (double fc, int c) { const std::complex<double> s (0.0, hz / fc); return std::pow (s / (1.0 + s), c); };
+                const auto sum = sl * lp (lowHz, n) + hp (midCentre / 4.0, nm) * lp (midCentre * 4.0, nm) + sh * hp (highHz, n);
+                mn = std::min (mn, std::abs (sum));
+            }
+            // prefer the plain polarity unless another combination is clearly better
+            const double score = mn * (combo == 0 ? 1.25 : 1.0);
+            if (score > bestMin) { bestMin = score; best = { (float) sl, 1.0f, (float) sh }; }
+        }
+        return best;
+    }
+
     void set (BandMode m, double f1, double f2, int order, double fs, double midCentre = 500.0) noexcept
     {
         mode = m;
@@ -62,6 +91,7 @@ public:
         {
             // each edge is a cascade of one-pole sections: 1, 2, 4 or 8 of them (6/12/24/48 dB/oct) for the
             // low and high bands; the mid band's edges use half as many (at least one)
+            polTarget = freePolarity (f1, f2, midCentre, order);
             nEdge = 1 << std::clamp (order, 0, 3);
             nMid = std::max (1, nEdge / 2);
             for (int i = 0; i < 8; ++i) { fl[(size_t) i].set (f1, fs); fh[(size_t) i].set (f2, fs); fm1[(size_t) i].set (midCentre / 4.0, fs); fm2[(size_t) i].set (midCentre * 4.0, fs); }
@@ -82,6 +112,9 @@ public:
             mid = x;
             for (int i = 0; i < nMid; ++i) mid = fm1[(size_t) i].hp (mid);
             for (int i = 0; i < nMid; ++i) mid = fm2[(size_t) i].lp (mid);
+            // polarity changes glide over a few milliseconds so a handle drag does not click
+            for (int b = 0; b < 3; ++b) pol[(size_t) b] += std::clamp (polTarget[(size_t) b] - pol[(size_t) b], -polStep, polStep);
+            low *= pol[0]; high *= pol[2];
             return;
         }
         float lo, rest;
@@ -97,6 +130,8 @@ private:
     LinkwitzRiley lower, upper, comp;
     std::array<OnePole, 8> fl, fh, fm1, fm2;
     int nEdge = 2, nMid = 1;
+    std::array<float, 3> pol { 1.0f, 1.0f, 1.0f }, polTarget { 1.0f, 1.0f, 1.0f };
+    float polStep = 0.002f;
     BandMode mode = BandMode::Three;
 };
 } // namespace sidb

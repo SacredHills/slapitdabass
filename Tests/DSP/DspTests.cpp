@@ -258,6 +258,31 @@ static double aliasDb (int model, int stages)
     return 10 * std::log10 ((alias + 1e-30) / fund);
 }
 
+TEST_CASE (free_bands_do_not_cancel_into_a_deep_notch)
+{
+    // the three free filters are not phase aligned; the polarity choice keeps their sum from collapsing
+    const double fs = 48000; const int n = 1 << 14;
+    for (int slope = 0; slope < 4; ++slope)
+    {
+        Crossover c; c.set (BandMode::Free, 177.0, 1135.0, slope, fs, 715.0);
+        std::vector<std::complex<float>> spec ((size_t) n);
+        for (int i = 0; i < 3000 + n; ++i)
+        {
+            float lo, mi, hi; c.process (i == 3000 ? 1.0f : 0.0f, lo, mi, hi);
+            if (i >= 3000) spec[(size_t) (i - 3000)] = lo + mi + hi;
+        }
+        Fft (n).transform (spec.data(), false);
+        double worst = 1e9;
+        for (int k = 1; k < n / 2; ++k)
+        {
+            const double hz = k * fs / n;
+            if (hz > 30 && hz < 12000) worst = std::min (worst, (double) std::abs (spec[(size_t) k]));
+        }
+        std::printf ("    slope %d: deepest dip %.1f dB\n", slope, 20 * std::log10 (worst));
+        CHECK (worst > (slope == 3 ? 0.2 : 0.35), "slope %d: free bands cancel to %.1f dB", slope, 20 * std::log10 (worst));
+    }
+}
+
 TEST_CASE (oversampling_reduces_aliasing)
 {
     std::printf ("    aliasing, dB below fundamental (5 kHz sine, drive 0.8)\n    %-13s    off     2x     4x     8x    16x\n", "model");
