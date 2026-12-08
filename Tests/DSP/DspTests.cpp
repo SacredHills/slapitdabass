@@ -58,11 +58,10 @@ TEST_CASE (free_bands_are_independent_filters)
 TEST_CASE (cranked_drive_keeps_the_fundamental)
 {
     // A cranked stage must stay a distorted note, not break up: the fundamental has to remain the
-    // strongest part of the output at every drive and level (Octave Grit adds an octave by design).
+    // strongest part of the output at every drive and level.
     const double fs = 192000; const int n = 1 << 16;
     for (int m = 0; m < kNumDistModels; ++m)
     {
-        if (m == (int) DistModel::OctaveGrit) continue;
         for (double f0 : { 62.5, 187.5 })          // a low B and a mid-range note
           for (float drive : { 0.5f, 0.8f, 1.0f })
             for (float db : { -35.0f, -25.0f, -15.0f })

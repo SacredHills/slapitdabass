@@ -42,8 +42,6 @@ that interaction is part of the sound and should be checked by ear.
 | Tube | -25 | -44 | -61 | -87 | -88 |
 | Solid State | -15 | -23 | -29 | -77 | -89 |
 | Modern Metal | -29 | -39 | -54 | -92 | -92 |
-| Warm Saturation | -26 | -38 | -55 | -92 | -92 |
-| Octave Grit | -28 | -44 | -61 | -89 | -89 |
 
 The 5 kHz case is a stress test (bass fundamentals are far lower), but Solid State
 benefits clearly from 8x. This measurement covers the distortion models.

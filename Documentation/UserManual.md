@@ -53,8 +53,8 @@ Three independent filters run in parallel, as on a graphic EQ: a low-pass (L), a
 High-pass and low-pass bands can be 12, 24, 36 or 48 dB/oct. Slope does not apply to other band types.
 
 ### Distortion models
-Tube, Solid State, Modern Metal, Warm Saturation, Octave Grit, Valve Stack, Hi-Gain Stack.
-**Character** does something different on each (for example second-stage amount on Tube, rectified-branch amount on Octave Grit). **Bias** shifts the operating point.
+Tube, Solid State, Modern Metal.
+**Character** does something different on each (for example second-stage amount on Tube). **Bias** shifts the operating point.
 
 ### Dynamic EQ
 Turn on **Dynamic** for a bell or shelf. **Dyn Range** is the extra gain applied when the signal around that

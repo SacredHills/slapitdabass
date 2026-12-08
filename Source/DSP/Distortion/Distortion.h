@@ -4,7 +4,7 @@
 
 namespace sidb
 {
-enum class DistModel { Tube = 0, SolidState, ModernMetal, WarmSaturation, OctaveGrit, ValveStack, HiGainStack, Count };
+enum class DistModel { Tube = 0, SolidState, ModernMetal, Count };
 inline constexpr int kNumDistModels = (int) DistModel::Count;
 
 struct DistSettings
@@ -93,54 +93,6 @@ private:
                 const float b = iLp1.lp (s1 - cHp1.lp (s1));
                 const float s2 = c2.process (b * (1.2f + 3.0f * dr));
                 return (s2 * 0.75f + s1 * 0.3f) * 0.85f;
-            }
-            case DistModel::ValveStack:
-            {
-                // Mid voicing: three cascaded triode stages with coupling filters between them and a
-                // power-stage clip whose gain sags with level. Each stage works moderately hard, so
-                // the total gain is spread and the harmonics build up gradually.
-                const float dr = st.drive;
-                const float s1 = t1b.process (x * 0.6f, 1.0f + 7.0f * dr, bias * 1.2f);
-                const float c1v = s1 - cHp1.lp (s1);                           // coupling cap: keeps the lows tight
-                const float s2 = t2b.process (-c1v, 1.0f + 5.0f * dr + 1.5f * ch, bias * 0.6f);
-                const float c2v = iLp1.lp (s2 - cHp2.lp (s2));                  // interstage: no low mud, no fizz
-                const float s3 = t3.process (c2v, 0.9f + 3.5f * dr, bias * 0.4f);
-                const float sag = 1.0f / (1.0f + (0.5f + 1.5f * ch) * sagEnv.process (s3));
-                const float power = a1.process (s3 * (1.6f + 4.0f * dr) * sag + bias * 0.3f);
-                return (power * 0.8f + s2 * 0.25f) * 0.85f;
-            }
-            case DistModel::HiGainStack:
-            {
-                // High voicing: edge-forward asymmetric clip, a soft-knee hard clip, then a gentler
-                // saturating stage, with high-pass and low-pass filtering between the stages so the
-                // upper harmonics stay articulate instead of fizzy.
-                const float dr = st.drive;
-                const float e = sagEnv.process (x);
-                const float pre = hiHp.lp (x);
-                const float in = x - pre * 0.75f;                                    // thins the lows going in
-                const float s1 = a1.process (in * (2.0f + 14.0f * dr) / (1.0f + 0.8f * e) + 0.2f + bias * 0.5f) - 0.1974f;
-                const float b = iLp1.lp (s1 - hiHp2.lp (s1));
-                const float s2 = c2.process (b * (1.5f + 7.0f * dr));
-                const float c = iLp2.lp (s2);
-                const float s3 = a2.process (c * (1.3f + 3.0f * dr * (0.5f + ch)));
-                return (s3 * 0.7f + s1 * 0.4f) * 0.8f;
-            }
-            case DistModel::WarmSaturation:
-            {
-                // Two gentle saturating stages with an asymmetric bias (even harmonics without a DC term),
-                // smoothed between the stages.
-                const float dr = st.drive;
-                const float off = 0.18f + 0.4f * bias;
-                const float s1 = a1.process (x * (1.0f + 10.0f * dr) * (0.7f + 0.6f * ch) + off) - std::tanh (off);
-                const float s2 = c1.process (iLp1.lp (s1 - cHp1.lp (s1)) * (1.0f + 3.5f * dr));
-                return (s2 * 0.8f + s1 * 0.2f) * 0.85f;
-            }
-            case DistModel::OctaveGrit:
-            {
-                // Full-wave rectified branch (octave up, band-limited) blended into a clipped dry branch.
-                const float clipped = a1.process (x * g * 1.4f + bias * 0.4f);
-                const float rect = octLp.lp (r1.process (x * g * 1.1f));
-                return clipped * (1.0f - 0.55f * ch) + (rect - 0.3f) * 0.9f * ch;
             }
             case DistModel::ModernMetal:
             default:

@@ -7,7 +7,7 @@ a stated gap. **Not done / not verified** = do not claim it.
 |---|---|---|
 | Multiband engine, crossovers, solo/mute, 1/2/3 band | Done | |
 | Draggable crossovers, numeric entry, spectrum | Done | Mouse interaction not covered by tests |
-| Five distortion models (Tube, Solid State, Modern Metal, Warm Saturation, Octave Grit), per band, oversampling | Done | Distinct harmonics and aliasing measured; not judged by ear |
+| Three distortion models (Tube, Solid State, Modern Metal), per band, oversampling | Done | Distinct harmonics and aliasing measured; not judged by ear |
 | Amp stage | Removed | Plugin is multiband distortion + cab + Advanced |
 | Low-end engine, compressors, gate, transient shaper, limiter | Done | |
 | 8-band EQ with dynamic mode and pass-filter slopes | Done | Dynamic attack/release are fixed |
