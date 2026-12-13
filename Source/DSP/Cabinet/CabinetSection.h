@@ -124,7 +124,10 @@ public:
             for (int c = 0; c < numCh; ++c)
             {
                 const float x = ch[c][i];
-                float y = (1.0f - b) * ga * side[0][(size_t) c] * run (slot[0], c, x) + b * gb * side[1][(size_t) c] * run (slot[1], c, x);
+                // a slot with zero weight is silent: skip its convolution (its state is cleared so it starts clean)
+                float y = 0;
+                if (b < 1.0f) y += (1.0f - b) * ga * side[0][(size_t) c] * run (slot[0], c, x); else idle (slot[0], c);
+                if (b > 0.0f) y += b * gb * side[1][(size_t) c] * run (slot[1], c, x); else idle (slot[1], c);
                 y = highCut[(size_t) c].process (lowCut[(size_t) c].process (y)) * out;
                 ch[c][i] = x + w * (y - x);
             }
@@ -140,11 +143,23 @@ private:
         std::array<VirtualMic, kMaxChannels> mics;
         Smoothed gainL, gainR;
         int fade = 0;
+        std::array<bool, kMaxChannels> idleFlag {};
     };
+
+    /** Called for a slot that contributes nothing this sample; clears its history once, then costs nothing. */
+    void idle (Slot& s, int c) noexcept
+    {
+        if (s.live == nullptr || s.idleFlag[(size_t) c]) return;
+        (c == 0 ? s.live->l : s.live->r).reset();
+        if (s.old != nullptr) (c == 0 ? s.old->l : s.old->r).reset();
+        s.mics[(size_t) c].reset();
+        s.idleFlag[(size_t) c] = true;
+    }
 
     float run (Slot& s, int c, float x) noexcept
     {
         if (s.live == nullptr) return x;
+        s.idleFlag[(size_t) c] = false;
         float y = (c == 0 ? s.live->l : s.live->r).process (x);
         if (s.fade > 0 && s.old != nullptr)
         {

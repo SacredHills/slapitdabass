@@ -7,10 +7,37 @@ namespace sidb
 struct TanhShape
 {
     static double f (double x) noexcept { return std::tanh (x); }
+    /** ln(cosh x), the antiderivative of tanh. The exact form needs exp and log1p on every sample, which dominated
+        the CPU cost, so below |x| = 10 it is read from a table with cubic Hermite interpolation (exact node values
+        and slopes, error about 1e-12; ADAA divides differences of these, so the accuracy matters). */
     static double F (double x) noexcept
     {
         const double a = std::abs (x);
-        return a + std::log1p (std::exp (-2.0 * a)) - 0.69314718055994531;
+        if (a >= kTableMax) return a - 0.69314718055994531;      // exp (-2a) < 1e-8 here, and the exact value is a - ln 2 + that
+        const auto& t = table();
+        const double s = a * kInvStep;
+        const int i = (int) s;
+        const double u = s - i, u2 = u * u, u3 = u2 * u;
+        const double f0 = t[(size_t) i].f, f1 = t[(size_t) i + 1].f, d0 = t[(size_t) i].d * kStep, d1 = t[(size_t) i + 1].d * kStep;
+        return (2 * u3 - 3 * u2 + 1) * f0 + (u3 - 2 * u2 + u) * d0 + (-2 * u3 + 3 * u2) * f1 + (u3 - u2) * d1;
+    }
+
+private:
+    static constexpr double kTableMax = 10.0, kStep = 1.0 / 256.0, kInvStep = 256.0;
+    struct Node { double f, d; };
+    static const std::array<Node, 2562>& table()
+    {
+        static const std::array<Node, 2562> t = []
+        {
+            std::array<Node, 2562> n {};
+            for (size_t i = 0; i < n.size(); ++i)
+            {
+                const double a = (double) i * kStep;
+                n[i] = { a + std::log1p (std::exp (-2.0 * a)) - 0.69314718055994531, std::tanh (a) };
+            }
+            return n;
+        }();
+        return t;
     }
 };
 struct HardShape

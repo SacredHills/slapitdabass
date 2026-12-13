@@ -44,9 +44,15 @@ public:
         hist[(size_t) histPos] = x;
         hist[(size_t) histPos + kPart] = x;
         // newest sample at histPos, older samples follow
-        float y = 0;
+        // four independent sums so the compiler can vectorise the 128-tap direct part
+        float s0 = 0, s1 = 0, s2 = 0, s3 = 0;
         const float* h = hist.data() + histPos;
-        for (int i = 0; i < kPart; ++i) y += head[(size_t) i] * h[i];
+        for (int i = 0; i < kPart; i += 4)
+        {
+            s0 += head[(size_t) i] * h[i];         s1 += head[(size_t) i + 1] * h[i + 1];
+            s2 += head[(size_t) i + 2] * h[i + 2]; s3 += head[(size_t) i + 3] * h[i + 3];
+        }
+        float y = (s0 + s1) + (s2 + s3);
         histPos = histPos == 0 ? kPart - 1 : histPos - 1;
 
         y += tailOut[(size_t) fill];
