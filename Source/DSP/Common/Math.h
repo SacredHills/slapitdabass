@@ -60,4 +60,13 @@ private:
     std::vector<float> buf { 0.0f };
     int pos = 0, d = 0;
 };
+/** tanh by a rational approximation (error under 2.5%, exactly +-1 beyond |x| = 3): for soft limiting where the
+    last digits do not matter and std::tanh costs more than the rest of the sample. */
+inline float fastTanh (float x) noexcept
+{
+    if (x >= 3.0f) return 1.0f;
+    if (x <= -3.0f) return -1.0f;
+    const float x2 = x * x;
+    return x * (27.0f + x2) / (27.0f + 9.0f * x2);
+}
 } // namespace sidb

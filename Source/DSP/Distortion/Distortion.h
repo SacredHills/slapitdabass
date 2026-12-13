@@ -75,7 +75,7 @@ private:
             {
                 // The grid drive is limited to the triode's working range before each stage; beyond it the
                 // stage used to collapse into blocking and the fundamental disappeared.
-                auto limit = [] (float v, float range) { return range * std::tanh (v / range); };
+                auto limit = [] (float v, float range) { return range * fastTanh (v / range); };
                 const float g1 = 0.8f + g * 0.25f, g2 = 1.0f + 5.0f * ch;
                 const float y = t1.process (limit (x * g1, kGridRange) / g1, g1, bias * 1.2f);
                 const float second = t2.process (limit (y * g2, kGridRange) / g2, g2, bias * 0.6f);

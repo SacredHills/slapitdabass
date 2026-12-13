@@ -90,7 +90,9 @@ private:
         static constexpr int kRing = 64;               // power of two, > (95 + 1) / 2
         std::array<float, 48> h {};                    // even-indexed taps
         int numH = 0, k = 0;
-        std::array<float, kRing> uh {}, de {}, dd {};
+        std::array<float, 2 * kRing> uh {}, de {};     // written twice (at i and i + kRing) so a window is always contiguous
+        std::array<float, kRing> dd {};
+        std::array<float, 48> hr {};                   // taps in time order (oldest sample first) for the dot product
         int upPos = 0, dnPos = 0;
 
         static double bessel0 (double x) noexcept
@@ -114,6 +116,21 @@ private:
                 sum += h[(size_t) j];
             }
             for (int j = 0; j < numH; ++j) h[(size_t) j] = (float) (h[(size_t) j] * 0.5 / sum);
+            for (int j = 0; j < numH; ++j) hr[(size_t) j] = h[(size_t) (numH - 1 - j)];
+        }
+        /** Dot product of the taps with the numH samples ending at position pos; contiguous so it can use SIMD. */
+        float dot (const std::array<float, 2 * kRing>& buf, int pos) const noexcept
+        {
+            const float* w = buf.data() + pos + kRing - (numH - 1);
+            float s0 = 0, s1 = 0, s2 = 0, s3 = 0;
+            int j = 0;
+            for (; j + 3 < numH; j += 4)
+            {
+                s0 += hr[(size_t) j] * w[j];         s1 += hr[(size_t) j + 1] * w[j + 1];
+                s2 += hr[(size_t) j + 2] * w[j + 2]; s3 += hr[(size_t) j + 3] * w[j + 3];
+            }
+            for (; j < numH; ++j) s0 += hr[(size_t) j] * w[j];
+            return (s0 + s1) + (s2 + s3);
         }
         void reset() noexcept { uh.fill (0); de.fill (0); dd.fill (0); upPos = dnPos = 0; }
 
@@ -121,9 +138,8 @@ private:
         {
             for (int m = 0; m < len; ++m)
             {
-                uh[(size_t) upPos] = in[m];
-                float acc = 0;
-                for (int j = 0; j < numH; ++j) acc += h[(size_t) j] * uh[(size_t) ((upPos - j) & (kRing - 1))];
+                uh[(size_t) upPos] = uh[(size_t) upPos + kRing] = in[m];
+                const float acc = dot (uh, upPos);
                 out[2 * m] = 2.0f * acc;
                 out[2 * m + 1] = uh[(size_t) ((upPos - k) & (kRing - 1))];
                 upPos = (upPos + 1) & (kRing - 1);
@@ -133,9 +149,8 @@ private:
         {
             for (int m = 0; m < len; ++m)
             {
-                de[(size_t) dnPos] = in[2 * m];
-                float acc = 0;
-                for (int j = 0; j < numH; ++j) acc += h[(size_t) j] * de[(size_t) ((dnPos - j) & (kRing - 1))];
+                de[(size_t) dnPos] = de[(size_t) dnPos + kRing] = in[2 * m];
+                float acc = dot (de, dnPos);
                 acc += 0.5f * dd[(size_t) ((dnPos - k - 1) & (kRing - 1))];
                 dd[(size_t) dnPos] = in[2 * m + 1];
                 out[m] = acc;
